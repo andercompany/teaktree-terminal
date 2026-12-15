@@ -103,6 +103,15 @@ describe("ideas: file format", () => {
     expect(r.ok && r.skipped).toBe(1);
   });
 
+  it("keeps an indicator's pane and line looks, so a dragged or recoloured RSI comes back the same", () => {
+    const rsi = { scriptId: "rsi", inputs: {}, visible: true, pane: "p1", styles: { plot0: { color: "amber" as const, width: 1 as const } } };
+    const saved = toIdeaFile(newIdea("BTCUSDT", "4h", "line", [], 1, "abc", [rsi]));
+    const r = parseIdeaFile(JSON.stringify(saved));
+    expect(r.ok && r.idea.indicators).toEqual([rsi]);
+    const bad = parseIdeaFile(JSON.stringify({ ...saved, indicators: [{ ...rsi, pane: "../x", styles: "red" }] }));
+    expect(bad.ok && bad.idea.indicators).toEqual([{ scriptId: "rsi", inputs: {}, visible: true }]);
+  });
+
   it("unknown timeframe and chart type fall back to 1h and candles; a missing title is made from the pair", () => {
     const raw = { ...toIdeaFile(idea("abc")), timeframe: "3d", chartType: "renko", title: "   " };
     const r = parseIdeaFile(JSON.stringify(raw));

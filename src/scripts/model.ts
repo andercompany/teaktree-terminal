@@ -3,7 +3,7 @@
 // (not JSON, wrong format, newer version), and fall back to defaults for
 // small things, so a hand-edited or older file still opens.
 
-import type { IndicatorUse, InputValue, ScriptFile } from "../indicators/contract";
+import type { IndicatorUse, InputValue, PlotStyle, ScriptFile } from "../indicators/contract";
 
 export const SCRIPT_FORMAT = "teaktree-script";
 export const SCRIPT_VERSION = 1;
@@ -108,7 +108,27 @@ export function parseIndicatorUses(v: unknown): IndicatorUse[] {
     const use: IndicatorUse = { scriptId, inputs: clean, visible: typeof visible === "boolean" ? visible : true };
     // No pane, or one we can't read: the script decides, as before phase 5.
     if (isPaneName(pane)) use.pane = pane;
+    const styles = parsePlotStyles((item as Record<string, unknown>).styles);
+    if (styles) use.styles = styles;
     out.push(use);
   }
   return out;
+}
+
+const STYLE_COLORS = ["default", "blue", "green", "red", "amber", "violet"];
+
+/** Line looks per plot id; a bad field drops only that field. undefined when nothing usable is left. */
+export function parsePlotStyles(v: unknown): Record<string, PlotStyle> | undefined {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return undefined;
+  const out: Record<string, PlotStyle> = {};
+  for (const [id, raw] of Object.entries(v).slice(0, 64)) {
+    if (!isScriptId(id) || typeof raw !== "object" || raw === null) continue;
+    const { color, width, dashed } = raw as Record<string, unknown>;
+    const s: PlotStyle = {};
+    if (typeof color === "string" && STYLE_COLORS.includes(color)) s.color = color as PlotStyle["color"];
+    if (width === 1 || width === 2 || width === 3) s.width = width;
+    if (typeof dashed === "boolean") s.dashed = dashed;
+    if (Object.keys(s).length) out[id] = s;
+  }
+  return Object.keys(out).length ? out : undefined;
 }

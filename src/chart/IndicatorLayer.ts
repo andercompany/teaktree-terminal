@@ -15,6 +15,7 @@ import {
   createSeriesMarkers,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   type IChartApi,
   type IPaneApi,
   type ISeriesApi,
@@ -24,14 +25,14 @@ import {
   type Time,
 } from "lightweight-charts";
 import type { Candle } from "../data/source";
-import type { IndicatorMeta, Plot, RunResult } from "../indicators/contract";
+import type { IndicatorMeta, Plot, PlotStyle, RunResult } from "../indicators/contract";
 import { drawingPalette, THEMES, type Theme } from "../theme";
 import {
   autoPrecision,
   OWN_PANE_STRETCH,
   plotColor,
+  plotWidth,
   plotsSignature,
-  resolveColor,
   toChartMarkers,
   toSeriesData,
   updatePlan,
@@ -67,7 +68,7 @@ export interface LegendEntry {
   /** The name of the pane it lives in (placement.ts), for "Move to". */
   group: string;
   times: readonly number[];
-  plots: { title: string; color: string; values: readonly (number | null)[]; precision: number }[];
+  plots: { id: string; title: string; kind: Plot["kind"]; color: string; values: readonly (number | null)[]; precision: number }[];
 }
 
 // lightweight-charts types its data with branded time types; ours are plain unix seconds.
@@ -90,6 +91,8 @@ export class IndicatorLayer {
   /** Panes this layer already sized, so a pane the trader resized keeps its height. */
   private sized = new WeakSet<IPaneApi<Time>>();
   private listeners = new Set<() => void>();
+  /** The trader's line looks per indicator, by plot id (IndicatorUse.styles). */
+  private styles = new Map<string, Record<string, PlotStyle>>();
 
   constructor(
     private chart: IChartApi,
@@ -118,7 +121,7 @@ export class IndicatorLayer {
     const old = this.entries.get(key);
     if (old && old.sig !== sig) this.remove(key);
     const entry = this.entries.get(key);
-    if (entry) this.update(entry, result, times);
+    if (entry) this.update(key, entry, result, times);
     else this.add(key, result, times, sig, old?.visible ?? true);
     const plan = entry ? updatePlan(entry.times, times) : "full";
     this.times = times;
@@ -139,6 +142,33 @@ export class IndicatorLayer {
     this.placement = next;
     this.relayout();
     this.changed();
+  }
+
+  /**
+   * The trader's line looks (IndicatorUse.styles), for every indicator in the
+   * list; one not listed keeps the script's look. Repaints only what changed.
+   */
+  setStyles(list: readonly { key: string; styles?: Record<string, PlotStyle> }[]) {
+    const next = new Map(list.filter((i) => i.styles).map((i) => [i.key, i.styles!]));
+    let changed = false;
+    for (const [key, e] of this.entries) {
+      if (JSON.stringify(next.get(key)) === JSON.stringify(this.styles.get(key))) continue;
+      changed = true;
+      for (const s of e.series) s.api.applyOptions(this.look(s.plot, next.get(key)?.[s.plot.id]));
+    }
+    this.styles = next;
+    if (changed) this.changed();
+  }
+
+  /** Colour, width and dash for one plot: the trader's look over the script's. */
+  private look(plot: Plot, style: PlotStyle | undefined) {
+    const color = plotColor(plot, this.palette, style);
+    if (plot.kind !== "line") return { color };
+    return { color, lineWidth: plotWidth(style), lineStyle: style?.dashed ? LineStyle.Dashed : LineStyle.Solid };
+  }
+
+  private styleOf(key: string, plot: Plot) {
+    return this.styles.get(key)?.[plot.id];
   }
 
   /** What each script on the chart asks for, for placement.moveUse. */
@@ -166,8 +196,10 @@ export class IndicatorLayer {
         group: groupOf({ key, pane, natural: e.natural }),
         times: e.times,
         plots: e.series.map(({ plot }) => ({
+          id: plot.id,
           title: plot.title,
-          color: resolveColor(plot.color, this.palette),
+          kind: plot.kind,
+          color: plotColor({ color: plot.color, kind: "line" }, this.palette, this.styleOf(key, plot)),
           values: plot.values,
           precision: plot.pane === "price" ? pricePrecision : e.precision,
         })),
@@ -206,8 +238,8 @@ export class IndicatorLayer {
   /** Recolours everything for the new theme (teaktree colour names follow it). */
   setTheme(theme: Theme) {
     this.palette = drawingPalette(THEMES[theme]);
-    for (const e of this.entries.values()) {
-      for (const s of e.series) s.api.applyOptions({ color: plotColor(s.plot, this.palette) });
+    for (const [key, e] of this.entries) {
+      for (const s of e.series) s.api.applyOptions({ color: plotColor(s.plot, this.palette, this.styleOf(key, s.plot)) });
     }
     this.paintMarkers("full");
     this.changed();
@@ -251,13 +283,13 @@ export class IndicatorLayer {
     };
     for (const plot of result.plots) {
       const options = {
-        color: plotColor(plot, this.palette),
+        ...this.look(plot, this.styleOf(key, plot)),
         visible,
         priceLineVisible: false,
         lastValueVisible: true,
         // Made on a hidden scale of its own in the candles' pane; relayout() moves it where it belongs, before the next paint.
         priceScaleId: `tt-${key}`,
-        ...(plot.kind === "line" ? { lineWidth: 2 as const, crosshairMarkerVisible: true } : {}),
+        ...(plot.kind === "line" ? { crosshairMarkerVisible: true } : {}),
         // Lines on the price chart read in the pair's price format; an own pane picks decimals from its values.
         priceFormat:
           plot.pane === "price"
@@ -329,13 +361,13 @@ export class IndicatorLayer {
     for (const l of this.listeners) l();
   }
 
-  private update(entry: Entry, result: IndicatorResult, times: number[]) {
+  private update(key: string, entry: Entry, result: IndicatorResult, times: number[]) {
     const plan = updatePlan(entry.times, times);
     result.plots.forEach((plot, i) => {
       const s = entry.series[i];
       s.plot = plot;
       // A colour input may have changed.
-      s.api.applyOptions({ color: plotColor(plot, this.palette) });
+      s.api.applyOptions({ color: plotColor(plot, this.palette, this.styleOf(key, plot)) });
       if (plan === "full") {
         s.api.setData(asData(toSeriesData(times, plot.values)));
       } else {

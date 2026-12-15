@@ -6,6 +6,7 @@ import { drawingPalette, THEMES } from "../theme";
 import {
   autoPrecision,
   plotColor,
+  plotWidth,
   plotsSignature,
   resolveColor,
   toChartMarkers,
@@ -44,6 +45,13 @@ describe("colours", () => {
     expect(plotColor({ color: "#ff0000", kind: "line" }, dark)).toBe("#ff0000");
     expect(plotColor({ color: "#ff0000", kind: "histogram" }, dark)).toBe("rgba(255, 0, 0, 0.6)");
     expect(withOpacity("#0f0", 0.5)).toBe("rgba(0, 255, 0, 0.5)");
+  });
+
+  it("the trader's line colour wins over the script's and follows the theme", () => {
+    expect(plotColor({ color: "#ff0000", kind: "line" }, dark, { color: "blue" })).toBe(dark.blue);
+    expect(plotColor({ color: "blue", kind: "line" }, dark, { width: 3 })).toBe(dark.blue); // no colour set: the script's
+    expect(plotWidth(undefined)).toBe(2);
+    expect(plotWidth({ width: 1 })).toBe(1);
     expect(withOpacity("rgb(1, 2, 3)", 0.5)).toBe("rgb(1, 2, 3)");
   });
 });

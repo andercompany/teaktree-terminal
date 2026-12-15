@@ -1,5 +1,7 @@
 # Phase 5 integration: Text note boxes (replaces idea notes)
 
+**Applied 2026-12-15.** Kept for the data format notes and the click-through checklist below.
+
 Built and unit-tested already (no edits needed): `src/drawings/model.ts`, `src/drawings/tools.ts`,
 `src/drawings/TextEditor.tsx`, `src/chart/textBox.ts`, `src/chart/DrawingsLayer.ts`,
 `src/ideas/model.ts`, `src/components/Toolbar.tsx`, `src/components/StatusBar.tsx`,

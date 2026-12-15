@@ -42,6 +42,24 @@ const errorLineField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+const setFlash = StateEffect.define<{ from: number; to: number } | null>();
+
+/** A value a settings field just wrote into the code, lit up for a moment. */
+const flashField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(setFlash)) continue;
+      deco = e.value && e.value.to > e.value.from ? Decoration.set([Decoration.mark({ class: "cm-synced" }).range(e.value.from, e.value.to)]) : Decoration.none;
+    }
+    return deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+const FLASH_MS = 1200;
+
 const colours = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword, t.self], color: "var(--violet)" },
   { tag: [t.string, t.special(t.string), t.regexp], color: "var(--up)" },
@@ -75,6 +93,7 @@ const look = EditorView.theme({
     outline: "1px solid var(--border-strong)",
   },
   ".cm-error-line, .cm-error-line.cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--down) 20%, transparent)" },
+  ".cm-synced": { backgroundColor: "color-mix(in srgb, var(--amber) 35%, transparent)", outline: "1px solid var(--amber)" },
 });
 
 export interface CodeEditorCallbacks {
@@ -92,6 +111,8 @@ export interface CodeEditor {
   setText(text: string): void;
   /** Paints the line (1-based) an error points to, and scrolls to it; null clears it. */
   setErrorLine(line: number | null): void;
+  /** Replaces part of the text (one undo step), scrolls to it and lights it up for a moment. */
+  replace(from: number, to: number, text: string): void;
   focus(): void;
   destroy(): void;
 }
@@ -109,6 +130,7 @@ export function createCodeEditor(parent: HTMLElement, text: string, cb: CodeEdit
     syntaxHighlighting(colours),
     javascript(),
     errorLineField,
+    flashField,
     look,
     EditorState.tabSize.of(2),
     // The panel is narrow: long lines wrap instead of scrolling sideways.
@@ -128,6 +150,7 @@ export function createCodeEditor(parent: HTMLElement, text: string, cb: CodeEdit
   ];
   const state = (doc: string) => EditorState.create({ doc, extensions });
   const view = new EditorView({ state: state(text), parent });
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
   return {
     getText: () => view.state.doc.toString(),
@@ -139,7 +162,19 @@ export function createCodeEditor(parent: HTMLElement, text: string, cb: CodeEdit
       }
       view.dispatch({ effects });
     },
+    replace(from, to, insert) {
+      const end = from + insert.length;
+      view.dispatch({
+        changes: { from, to, insert },
+        effects: [setFlash.of({ from, to: end }), EditorView.scrollIntoView(from, { y: "nearest" })],
+      });
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => view.dispatch({ effects: setFlash.of(null) }), FLASH_MS);
+    },
     focus: () => view.focus(),
-    destroy: () => view.destroy(),
+    destroy: () => {
+      clearTimeout(flashTimer);
+      view.destroy();
+    },
   };
 }

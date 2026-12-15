@@ -110,3 +110,12 @@
   opacity: 0.85;
 }
 .legend-drop-new.is-on { border-color: var(--link); color: var(--text-primary); background: var(--selection-fill); }
+
+/* ---- line colours window (IndicatorStyle.tsx, the legend's gear) ---- */
+.ind-style { width: 300px; overflow-y: auto; }
+.ind-style-line { padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); opacity: 0.7; }
+.ind-style-line.on { opacity: 1; }
+.ind-style-line:last-of-type { border-bottom: 0; }
+.ind-style-title { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; font: 13px var(--font-sans); color: var(--text-primary); }
+.ind-style-title i { width: 10px; height: 10px; flex: none; }
+.ind-style-hint { margin-left: auto; font: 11px var(--font-label); color: var(--text-helper); }

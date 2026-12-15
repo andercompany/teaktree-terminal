@@ -2,7 +2,7 @@
 // out. No chart library calls here, so every rule is testable; the
 // IndicatorLayer only hands the results to lightweight-charts.
 
-import type { Marker, Plot } from "../indicators/contract";
+import type { Marker, Plot, PlotStyle } from "../indicators/contract";
 import { DRAWING_COLORS, type DrawingColor } from "../drawings/model";
 
 export type Palette = Record<DrawingColor, string>;
@@ -38,10 +38,13 @@ export function withOpacity(color: string, alpha: number): string {
 /** Histogram bars sit behind lines, so they are painted lighter. */
 export const HISTOGRAM_OPACITY = 0.6;
 
-export function plotColor(plot: Pick<Plot, "color" | "kind">, palette: Palette): string {
-  const c = resolveColor(plot.color, palette);
+export function plotColor(plot: Pick<Plot, "color" | "kind">, palette: Palette, style?: PlotStyle): string {
+  const c = style?.color ? palette[style.color] : resolveColor(plot.color, palette);
   return plot.kind === "histogram" ? withOpacity(c, HISTOGRAM_OPACITY) : c;
 }
+
+/** A line's width as drawn: the trader's choice, else 2 (the look before line styles existed). */
+export const plotWidth = (style?: PlotStyle): 1 | 2 | 3 => style?.width ?? 2;
 
 /**
  * One series point per candle. null, NaN or ±Infinity → a gap, so the series

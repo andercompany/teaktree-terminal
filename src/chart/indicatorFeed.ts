@@ -6,7 +6,7 @@
 // this; it holds no chart objects itself, so it is tested with fakes.
 
 import type { Candle } from "../data/source";
-import type { InputValue, RunResult } from "../indicators/contract";
+import type { InputValue, PlotStyle, RunResult } from "../indicators/contract";
 import type { IndicatorResult } from "./IndicatorLayer";
 
 /** An indicator on this chart, with its code (from the saved script). */
@@ -17,6 +17,8 @@ export interface ChartIndicator {
   visible: boolean;
   /** IndicatorUse.pane: where it is drawn (missing = the script decides). Only the chart's layout uses it. */
   pane?: string;
+  /** IndicatorUse.styles: the trader's line looks. Only the chart uses it; a change never re-runs the script. */
+  styles?: Record<string, PlotStyle>;
 }
 
 export type IndicatorError = Extract<RunResult, { ok: false }>["error"];

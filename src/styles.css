@@ -334,3 +334,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 .field input:focus { outline: none; border-color: var(--link); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---- Settings (ChartSettings.tsx, the gear in the top bar) ---- */
+.chart-settings { width: min(560px, 94vw); }
+.chart-settings .dialog-actions { justify-content: space-between; margin-top: 18px; }
+.settings-section:first-child { margin-top: 2px; }
+.settings-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--text-primary); }
+.settings-row > label, .settings-row > span { flex: 1; }
+.settings-row .swatch { cursor: pointer; }
+.swatch.custom { overflow: hidden; background: conic-gradient(#f87171, #e6a700, #2ec76a, #4aa8e8, #a78bfa, #f87171); }
+.swatch.custom input { width: 40px; height: 40px; margin: -7px; opacity: 0; cursor: pointer; }
+.swatch.custom.on { outline: 1px solid var(--text-primary); outline-offset: 1px; }
+.settings-reset { height: 26px; font-size: 11px; }

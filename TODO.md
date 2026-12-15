@@ -13,7 +13,8 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [ ] Desktop app: wrap the screen in Tauri, so it runs as a Windows app
 - [ ] Rust engine: save drawings as one JSON file per pair in the OS app-data folder (same format as today)
 - [ ] Rust engine: Binance data behind the same `MarketSource` boundary
-- [ ] First commit, then create the private GitHub repo `andercompany/teaktree-terminal`
+- [x] First commit (2026-12-15); work continues in a worktree on branch `and-137-terminal`
+- [ ] Create the private GitHub repo `andercompany/teaktree-terminal` and push
 
 ## Phase 2 (all 4 phases built 2026-12-14) (spec: `docs/plans/teaktree-terminal-phase2.md`)
 - [x] Phase 1: chart type setting (candles / line / area), saved through engine settings commands (2026-12-14)
@@ -21,7 +22,8 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [ ] Ander clicks through phases 1 and 2 with a real mouse (`npm run dev`), dark and light mode
 - [x] Phase 3: trade ideas as saved files, opened in tabs (2026-12-14)
 - [ ] Phase 3 follow-up: tear-out windows, after the Tauri wrapper (measure memory per WebView2 window and one shared live stream)
-- [ ] Phase 5 (agreed 2026-12-14): panels you can arrange, Text note-box tool replaces idea notes, indicator legend with show/hide and drag-to-pane. Spec: docs/plans/teaktree-terminal-phase2.md "Phase 5"
+- [x] Phase 5: panels you can arrange, Text note tool replaces idea notes, indicator legend with show/hide and drag-to-pane (2026-12-15)
+- [ ] Ander clicks through phase 5 and the 2026-12-15 feedback fixes: `N` notes, legend buttons and drag, line colours (gear), Settings (top-bar gear), setting ↔ code in the script editor
 - [x] Phase 4: script editor for custom indicators; QuickJS-wasm sandbox and CodeMirror 6, both chosen by measurement (2026-12-14)
 - [ ] Ander clicks through phases 3 and 4 (`npm run dev`): checklists in `src/ideas/INTEGRATION.md` §6 and `src/scripts/INTEGRATION.md` (end), dark and light mode; writes one indicator of his own
 

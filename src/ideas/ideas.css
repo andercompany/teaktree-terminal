@@ -105,23 +105,6 @@
 .ideas-broken ul { font-size: 13px; }
 .ideas-error { margin: 10px 0 0; color: var(--down); }
 
-/* ---- note (IdeaNote.tsx; no longer placed by App.tsx, notes become Text drawings) ---- */
-.idea-note { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 8px; background: var(--shell); }
-.idea-note-label { font: 600 12px var(--font-label); text-transform: uppercase; color: var(--text-secondary); }
-.idea-note textarea {
-  flex: 1;
-  min-height: 120px;
-  resize: none;
-  padding: 8px 10px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--background);
-  color: var(--text-primary);
-  font: 14px/1.5 var(--font-sans);
-}
-.idea-note textarea:focus { outline: none; border-color: var(--link); }
-.idea-note textarea::placeholder { color: var(--text-helper); }
-
 /* ---- layout hook for App.tsx ---- */
 /* The tab strip gets its own row between the top bar and the workspace. */
 .app.has-idea-tabs { grid-template-rows: 44px calc(var(--bar) + 6px) 1fr var(--bar); }

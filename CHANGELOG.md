@@ -2,6 +2,18 @@
 
 teaktree terminal only. Newest first. One verb-first line per change; **Untested:** where something wasn't checked.
 
+## 2026-12-15
+
+- Finished phase 5: the Text note tool (`N`) is on the chart. Click, type, `Esc`; double-click a note to edit it. Old idea notes become one note box at the last candle the first time the idea opens.
+- Connected the indicator legend's buttons: show/hide, remove, move to another pane (drag or "Move to"), `{ }` opens the script in the editor, and the gear opens the new line colours window.
+- Added a line colours window for indicators (the legend's gear), like the drawing properties window: `1`–`6` colour, `W` width, `D` solid/dashed, `↑`/`↓` to pick another line, `Esc`/`Enter`/`O` close. "Settings and code" opens the script editor. Saved with the chart or idea.
+- Added Settings (gear icon in the top bar): rising and falling candle colours, line/area colour, background, grid lines on/off, dark/light mode, and a link to position size. "Theme colour" puts a colour back to the theme's.
+- Fixed: in the script editor, changing a setting did not change the code. Now the default in the code is rewritten and lit up for a moment, and changing a default in the code (then Run) moves the setting and the chart.
+- Fixed: a trade idea dropped its indicators' panes when saved, so a moved RSI came back in its old place.
+- Removed the old idea note panel (`IdeaNote.tsx`).
+- First commit of this repo; work continues on branch `and-137-terminal`.
+- Checked: typecheck; 339 tests (new: code ↔ settings sync, line looks in settings and idea files, chart colours fall back one by one); build; npm audit 0 vulnerabilities; headless-Chrome click-through, no console errors: settings colours and grid saved, setting → code (highlighted) and code → setting, line colours window keys (`4` didn't change the timeframe), RSI's 3 lines, `{ }` opens the script, move to price and back to a new pane, note made with `N`, everything kept after a reload, light mode. **Untested:** by a person with a real mouse; dragging an indicator by its name (only "Move to" was clicked); old idea notes turning into boxes in the browser (covered by unit tests).
+
 ## 2026-12-14
 
 - Added trade ideas: "+" saves the chart on screen as an idea (its own copy of drawings and indicators), opened as a tab next to a fixed "Chart" tab. Each idea keeps its pair, timeframe, chart type, drawings, indicators and a note (column on the right, saved as you type). Double-click a tab to rename; closing a tab never deletes. "Ideas" lists every idea with open, duplicate, delete (asks first), export and import (an import never overwrites). Open tabs and the active tab come back after a restart. A broken idea file is listed as unreadable and left untouched. Engine commands `listIdeas / loadIdea / saveIdea / deleteIdea`; one file per idea; ids limited to safe file names.

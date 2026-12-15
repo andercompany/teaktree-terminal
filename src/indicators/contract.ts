@@ -100,4 +100,16 @@ export interface IndicatorUse {
    * "_"): a pane below, shared with every indicator that has the same name.
    */
   pane?: string;
+  /**
+   * The trader's own look per line, by Plot.id, set from the legend's gear.
+   * A missing field (or no entry) keeps what the script asked for.
+   */
+  styles?: Record<string, PlotStyle>;
+}
+
+/** Colour is one of the six drawing colours, so it follows dark and light mode like drawings do. */
+export interface PlotStyle {
+  color?: "default" | "blue" | "green" | "red" | "amber" | "violet";
+  width?: 1 | 2 | 3;
+  dashed?: boolean;
 }

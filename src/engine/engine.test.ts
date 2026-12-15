@@ -233,7 +233,7 @@ describe("engine: drawings on disk", () => {
   it("writes the shared file format, so files move between the browser and the desktop app", async () => {
     await engine.saveDrawings("BTCUSDT", [line("a")]);
     const file = JSON.parse([...disk.files.values()][0]);
-    expect(file).toMatchObject({ format: "teaktree-drawings", version: 2, symbol: "BTCUSDT" });
+    expect(file).toMatchObject({ format: "teaktree-drawings", version: 3, symbol: "BTCUSDT" });
   });
 
   it("an unreadable file is an error, not an empty list, so it is never overwritten by accident", async () => {
@@ -246,6 +246,7 @@ describe("engine: drawings on disk", () => {
 describe("engine: settings", () => {
   const DEFAULTS = {
     chartType: "candles",
+    look: { up: null, down: null, line: null, background: null, grid: true },
     accountSize: 10_000,
     riskPct: 1,
     ideaTabs: { open: [], active: null },
@@ -260,6 +261,7 @@ describe("engine: settings", () => {
   it("save then load gives back the same settings, open tabs included", async () => {
     const s = {
       chartType: "area" as const,
+      look: { up: "#00aa00", down: null, line: "#123456", background: null, grid: false },
       accountSize: 2500,
       riskPct: 0.5,
       ideaTabs: { open: ["a", "b"], active: "b" },
@@ -275,6 +277,22 @@ describe("engine: settings", () => {
     expect(await engine.loadSettings()).toEqual(DEFAULTS);
     disk.files.set("teaktree.settings", JSON.stringify({ chartType: "renko", accountSize: -5, riskPct: 2 }));
     expect(await engine.loadSettings()).toEqual({ ...DEFAULTS, riskPct: 2 });
+    // Chart colours: each bad one falls back alone (to the theme's colour).
+    disk.files.set("teaktree.settings", JSON.stringify({ look: { up: "#ABCDEF", down: "red", line: "#12345", background: 7, grid: "no" } }));
+    expect((await engine.loadSettings()).look).toEqual({ up: "#abcdef", down: null, line: null, background: null, grid: true });
+  });
+
+  it("keeps each indicator's pane and line looks; bad looks are dropped field by field", async () => {
+    const chartIndicators = [
+      { scriptId: "a1", inputs: {}, visible: true, pane: "p1", styles: { plot0: { color: "red" as const, width: 3 as const, dashed: true } } },
+    ];
+    await engine.saveSettings({ ...(await engine.loadSettings()), chartIndicators });
+    expect((await engine.loadSettings()).chartIndicators).toEqual(chartIndicators);
+    disk.files.set(
+      "teaktree.settings",
+      JSON.stringify({ chartIndicators: [{ scriptId: "a1", styles: { plot0: { color: "pink", width: 9, dashed: false }, "../x": { color: "red" } } }] }),
+    );
+    expect((await engine.loadSettings()).chartIndicators[0].styles).toEqual({ plot0: { dashed: false } });
   });
 
   it("keeps the chart's indicators; a broken entry is dropped, not the list", async () => {
@@ -335,7 +353,7 @@ describe("engine: trade ideas", () => {
     await engine.saveIdea(idea("b", 1000));
     expect(disk.files.size).toBe(2);
     const file = JSON.parse(disk.files.get("teaktree.idea.a")!);
-    expect(file).toMatchObject({ format: "teaktree-idea", version: 1, id: "a", symbol: "BTCUSDT", timeframe: "4h", chartType: "line" });
+    expect(file).toMatchObject({ format: "teaktree-idea", version: 2, id: "a", symbol: "BTCUSDT", timeframe: "4h", chartType: "line" });
   });
 
   it("a broken idea file is skipped and reported, never fatal, and left untouched", async () => {
@@ -348,7 +366,7 @@ describe("engine: trade ideas", () => {
   });
 
   it("a file from a newer version is refused with a clear message", async () => {
-    disk.files.set("teaktree.idea.future", JSON.stringify({ ...toIdeaFile(idea("future", 1000)), version: 2 }));
+    disk.files.set("teaktree.idea.future", JSON.stringify({ ...toIdeaFile(idea("future", 1000)), version: 3 }));
     expect((await engine.listIdeas()).broken).toEqual([
       { id: "future", error: "This file was made by a newer version of teaktree terminal." },
     ]);

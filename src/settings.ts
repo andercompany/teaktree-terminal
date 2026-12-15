@@ -9,8 +9,42 @@ import { parseLayout, type SavedLayout } from "./layout/model";
 export const CHART_TYPES = ["candles", "line", "area"] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 
+/**
+ * The chart's own colours, set in Settings. null = the theme's colour, so a
+ * colour the trader never touched still switches with dark and light mode.
+ */
+export interface ChartLook {
+  /** Rising candles (body and wick). */
+  up: string | null;
+  /** Falling candles (body and wick). */
+  down: string | null;
+  /** The line and area chart types. */
+  line: string | null;
+  background: string | null;
+  grid: boolean;
+}
+
+export const DEFAULT_LOOK: ChartLook = { up: null, down: null, line: null, background: null, grid: true };
+
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const hexOrNull = (v: unknown) => (typeof v === "string" && HEX6.test(v) ? v.toLowerCase() : null);
+
+/** Reads the chart colours from untrusted JSON; each bad value falls back on its own. */
+export function parseLook(v: unknown): ChartLook {
+  const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+  return {
+    up: hexOrNull(o.up),
+    down: hexOrNull(o.down),
+    line: hexOrNull(o.line),
+    background: hexOrNull(o.background),
+    grid: typeof o.grid === "boolean" ? o.grid : DEFAULT_LOOK.grid,
+  };
+}
+
 export interface Settings {
   chartType: ChartType;
+  /** Candle, line, background and grid colours. */
+  look: ChartLook;
   /** Account size for the position tools, in the pair's quote currency. */
   accountSize: number;
   /** Percent of the account risked per trade, e.g. 1 = 1%. */
@@ -27,6 +61,7 @@ export interface Settings {
 // other, so neither may use the other's values at load time.
 export const DEFAULT_SETTINGS: Settings = {
   chartType: "candles",
+  look: DEFAULT_LOOK,
   accountSize: 10_000,
   riskPct: 1,
   ideaTabs: { open: [], active: null },
@@ -51,6 +86,7 @@ export function parseSettings(json: string | null): Settings {
   const tabs = typeof o.ideaTabs === "object" && o.ideaTabs !== null ? (o.ideaTabs as Record<string, unknown>) : {};
   return {
     chartType: CHART_TYPES.includes(o.chartType as ChartType) ? (o.chartType as ChartType) : DEFAULT_SETTINGS.chartType,
+    look: parseLook(o.look),
     accountSize: positive(o.accountSize) ? o.accountSize : DEFAULT_SETTINGS.accountSize,
     riskPct: positive(o.riskPct) && o.riskPct <= 100 ? o.riskPct : DEFAULT_SETTINGS.riskPct,
     ideaTabs: parseIdeaTabs(tabs.open, tabs.active),

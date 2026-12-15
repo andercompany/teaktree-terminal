@@ -12,6 +12,7 @@ import { StatusBar } from "./components/StatusBar";
 import { About } from "./components/About";
 import { TeaktreeMark } from "./components/TeaktreeMark";
 import { PositionSettings } from "./components/PositionSettings";
+import { ChartSettings } from "./components/ChartSettings";
 import { IdeaTabs } from "./ideas/IdeaTabs";
 import { IdeasPanel } from "./ideas/IdeasPanel";
 import type { Model } from "flexlayout-react";
@@ -23,6 +24,7 @@ import {
   editIdea,
   ideaForImport,
   makeIdeaId,
+  migrateIdeaNote,
   newIdea,
   openTab,
   type IdeaChanges,
@@ -31,7 +33,7 @@ import {
 } from "./ideas/model";
 import { exportIdea, type IdeaList } from "./ideas/store";
 import { createIndicatorRunner } from "./indicators/runner";
-import type { IndicatorUse, ScriptFile } from "./indicators/contract";
+import type { IndicatorUse, PlotStyle, ScriptFile } from "./indicators/contract";
 import type { ChartIndicator, IndicatorError } from "./chart/indicatorFeed";
 import type { Candle } from "./data/source";
 
@@ -87,6 +89,7 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [about, setAbout] = useState(false);
   const [positionDialog, setPositionDialog] = useState(false);
+  const [settingsDialog, setSettingsDialog] = useState(false);
   // Settings come from the engine; saving starts only after they have loaded,
   // so the defaults never overwrite a saved file.
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -172,6 +175,25 @@ export function App() {
     [putIdea, refreshIdeas],
   );
 
+  // Old ideas had a separate note; it becomes one text box at the last candle,
+  // once, the first time the idea's candles load. Nothing the trader wrote is lost.
+  const activeIdeaIdRef = useRef<string | null>(null);
+  activeIdeaIdRef.current = activeIdea?.id ?? null;
+  const onCandlesLoaded = useCallback(
+    (symbol: string, tf: Timeframe, bars: Candle[]) => {
+      const id = activeIdeaIdRef.current;
+      const idea = id ? openIdeasRef.current[id] : undefined;
+      if (!idea || idea.symbol !== symbol || idea.timeframe !== tf || bars.length === 0) return;
+      const last = bars[bars.length - 1];
+      const moved = migrateIdeaNote(idea, { time: last.time, close: last.close }, crypto.randomUUID());
+      if (!moved) return;
+      putIdea(moved.idea);
+      engine.saveIdea(moved.idea).then(refreshIdeas, () => setNotice("Could not save the idea."));
+      if (toolsRef.current.symbol === `idea:${idea.id}`) dispatch({ type: "add", drawings: moved.added });
+    },
+    [putIdea, refreshIdeas],
+  );
+
   // What the chart shows: the active idea's view, or the plain chart's.
   const ideaPair = useMemo<Pair | null>(() => {
     if (!activeIdea) return null;
@@ -222,7 +244,7 @@ export function App() {
     () =>
       uses.flatMap((u) => {
         const f = scriptFiles[u.scriptId];
-        return f ? [{ scriptId: u.scriptId, source: f.source, inputs: u.inputs, visible: u.visible }] : [];
+        return f ? [{ scriptId: u.scriptId, source: f.source, inputs: u.inputs, visible: u.visible, pane: u.pane, styles: u.styles }] : [];
       }),
     [uses, scriptFiles],
   );
@@ -232,6 +254,21 @@ export function App() {
     },
     [scriptFiles],
   );
+  // The legend's buttons.
+  const toggleIndicator = useCallback(
+    (id: string) => setUses((list) => list.map((u) => (u.scriptId === id ? { ...u, visible: !u.visible } : u))),
+    [setUses],
+  );
+  const removeIndicator = useCallback((id: string) => setUses((list) => list.filter((u) => u.scriptId !== id)), [setUses]);
+  const styleIndicator = useCallback(
+    (id: string, plotId: string, patch: PlotStyle) =>
+      setUses((list) =>
+        list.map((u) => (u.scriptId === id ? { ...u, styles: { ...u.styles, [plotId]: { ...u.styles?.[plotId], ...patch } } } : u)),
+      ),
+    [setUses],
+  );
+  /** The script editor opens this script ({ } in the legend). A new object each time, so a second click opens it again. */
+  const [scriptRequest, setScriptRequest] = useState<{ id: string } | null>(null);
 
   /** Whose drawings the reducer holds: the pair's file ("BTCUSDT") or an idea ("idea:<id>"). */
   const workspace = activeIdea ? `idea:${activeIdea.id}` : pair.symbol;
@@ -304,13 +341,15 @@ export function App() {
         return;
       }
       if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape" && (menu || about || positionDialog)) {
+      if (e.key === "Escape" && (menu || about || positionDialog || settingsDialog)) {
         setMenu(false);
         setAbout(false);
-        setPositionDialog(false);
+        // Position size opened from Settings goes back to Settings.
+        if (positionDialog) setPositionDialog(false);
+        else setSettingsDialog(false);
         return;
       }
-      if (positionDialog) return;
+      if (positionDialog || settingsDialog) return;
       // E: the script editor. A panel, not a dialog: drawing keys keep working, Esc stays "cancel".
       if (e.key.toLowerCase() === "e" && !toolsRef.current.editing) {
         if (layoutRef.current) toggleScripts(layoutRef.current);
@@ -335,7 +374,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menu, about, positionDialog]);
+  }, [menu, about, positionDialog, settingsDialog]);
 
   useEffect(() => {
     if (!notice) return;
@@ -485,6 +524,11 @@ export function App() {
         <span className={`source ${status}`} title="Where these prices come from, and how fresh they are">
           <i /> {engine.name} · {STATUS_TEXT[status]}
         </span>
+        <button className="chip icon" aria-label="Settings" title="Settings: chart colours, mode, position size" onClick={() => setSettingsDialog(true)}>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+            <path d="M8 10.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+          </svg>
+        </button>
         <div className="menu-wrap">
           <button className="chip icon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
             ⋯
@@ -562,11 +606,21 @@ export function App() {
                   pair={viewPair}
                   timeframe={viewTimeframe}
                   theme={theme}
+                  look={settings.look}
                   chartType={viewChartType}
                   indicators={chartIndicators}
                   runner={runner}
                   candlesRef={candlesRef}
                   onIndicatorError={onIndicatorError}
+                  onCandlesLoaded={onCandlesLoaded}
+                  onToggleIndicator={toggleIndicator}
+                  onRemoveIndicator={removeIndicator}
+                  onStyleIndicator={styleIndicator}
+                  onIndicatorCode={(id) => {
+                    setScriptRequest({ id });
+                    if (layout && !isShowing(layout, "scripts")) toggleScripts(layout);
+                  }}
+                  onMoveIndicator={setUses}
                   risk={risk}
                   tools={tools}
                   dispatch={dispatch}
@@ -579,6 +633,7 @@ export function App() {
                     storage={engine}
                     run={(source, inputs) => runner.run(source, candlesRef.current.slice(), inputs)}
                     uses={uses}
+                    openRequest={scriptRequest}
                     onApply={(script, inputs) => {
                       setScriptFiles((m) => ({ ...m, [script.id]: script }));
                       setUses((list) =>
@@ -587,8 +642,8 @@ export function App() {
                           : [...list, { scriptId: script.id, inputs, visible: true }],
                       );
                     }}
-                    onToggleVisible={(id) => setUses((list) => list.map((u) => (u.scriptId === id ? { ...u, visible: !u.visible } : u)))}
-                    onRemoveFromChart={(id) => setUses((list) => list.filter((u) => u.scriptId !== id))}
+                    onToggleVisible={toggleIndicator}
+                    onRemoveFromChart={removeIndicator}
                     onClose={() => hideScripts(layout)}
                   />
                 </Suspense>
@@ -621,6 +676,16 @@ export function App() {
       />
       {notice && <div className="notice">{notice}</div>}
       {about && <About onClose={() => setAbout(false)} />}
+      {settingsDialog && !positionDialog && (
+        <ChartSettings
+          look={settings.look}
+          theme={theme}
+          onLook={(look) => setSettings((s) => ({ ...s, look }))}
+          onTheme={setTheme}
+          onPositionSize={() => setPositionDialog(true)}
+          onClose={() => setSettingsDialog(false)}
+        />
+      )}
       {positionDialog && (
         <PositionSettings
           settings={risk}

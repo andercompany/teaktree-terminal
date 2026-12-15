@@ -1,3 +1,5 @@
+import type { ChartLook } from "./settings";
+
 export type Theme = "dark" | "light";
 
 // teaktree design tokens, copied from the teaktree app (color-tokens.css,
@@ -80,5 +82,26 @@ export function drawingPalette(t: Tokens) {
     red: t.down,
     amber: t.amber,
     violet: t.violet,
+  };
+}
+
+/** The colours the chart paints with: the trader's own (Settings), else the theme's. */
+export interface ChartColors {
+  up: string;
+  down: string;
+  line: string;
+  background: string;
+  /** null = no grid lines. */
+  grid: string | null;
+}
+
+export function chartColors(theme: Theme, look: ChartLook): ChartColors {
+  const t = THEMES[theme];
+  return {
+    up: look.up ?? t.up,
+    down: look.down ?? t.down,
+    line: look.line ?? t.link,
+    background: look.background ?? t.background,
+    grid: look.grid ? t.grid : null,
   };
 }

@@ -11,6 +11,7 @@ import { TIMEFRAMES, type Timeframe } from "../data/source";
 import { DEFAULT_STYLE, DEFAULT_TEXT_LOOK, parseDrawing, type Drawing } from "../drawings/model";
 import type { IndicatorUse, InputValue } from "../indicators/contract";
 import { CHART_TYPES, DEFAULT_SETTINGS, type ChartType } from "../settings";
+import { isPaneName, parsePlotStyles } from "../scripts/model";
 
 export const IDEA_FORMAT = "teaktree-idea";
 /** 2: notes became text drawings on the chart. Version-1 files still open; their note is moved into a box. */
@@ -64,7 +65,8 @@ const copyDrawings = (ds: Drawing[]): Drawing[] =>
     style: { ...d.style },
     ...(d.text ? { text: { ...d.text } } : {}),
   }));
-const copyIndicators = (us: IndicatorUse[]): IndicatorUse[] => us.map((u) => ({ ...u, inputs: { ...u.inputs } }));
+const copyIndicators = (us: IndicatorUse[]): IndicatorUse[] =>
+  us.map((u) => ({ ...u, inputs: { ...u.inputs }, ...(u.styles ? { styles: structuredClone(u.styles) } : {}) }));
 
 /** Saves the current chart as a new idea. The title starts as the pair ("BTCUSDT"); the user renames it. */
 export function newIdea(
@@ -126,7 +128,7 @@ export function toIdeaFile(idea: TradeIdea): TradeIdea {
 /** Bad entries are dropped one by one; a bad input value drops only that value. */
 function parseIndicator(v: unknown): IndicatorUse | null {
   if (typeof v !== "object" || v === null) return null;
-  const { scriptId, inputs, visible } = v as Record<string, unknown>;
+  const { scriptId, inputs, visible, pane, styles } = v as Record<string, unknown>;
   if (typeof scriptId !== "string" || scriptId === "") return null;
   const clean: Record<string, InputValue> = {};
   if (typeof inputs === "object" && inputs !== null && !Array.isArray(inputs)) {
@@ -134,7 +136,12 @@ function parseIndicator(v: unknown): IndicatorUse | null {
       if (isNum(x) || typeof x === "boolean" || typeof x === "string") clean[k] = x;
     }
   }
-  return { scriptId, inputs: clean, visible: typeof visible === "boolean" ? visible : true };
+  const use: IndicatorUse = { scriptId, inputs: clean, visible: typeof visible === "boolean" ? visible : true };
+  // Where it was dragged to, and the trader's line colours, come back with the idea.
+  if (isPaneName(pane)) use.pane = pane;
+  const look = parsePlotStyles(styles);
+  if (look) use.styles = look;
+  return use;
 }
 
 export type IdeaParseResult =

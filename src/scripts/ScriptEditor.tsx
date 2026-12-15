@@ -15,6 +15,7 @@ import { DRAWING_COLORS, type DrawingColor } from "../drawings/model";
 import { Kbd } from "../components/Kbd";
 import { createCodeEditor, type CodeEditor } from "./codeEditor";
 import { cleanName } from "./model";
+import { setInputDefault } from "./inputSync";
 import { exportScript, importScript, type ScriptList, type ScriptStorage } from "./store";
 import { scriptFromTemplate, TEMPLATES } from "./templates";
 import "./scripts.css";
@@ -36,8 +37,8 @@ export interface ScriptEditorProps {
   /** Takes it off the chart; the script stays saved. Also called when a script is deleted. */
   onRemoveFromChart(scriptId: string): void;
   onClose(): void;
-  /** Open this script first, e.g. the indicator the user clicked. */
-  initialId?: string;
+  /** Open this script, e.g. the indicator whose { } was clicked. A new object opens it again, even if it is the same id. */
+  openRequest?: { id: string } | null;
 }
 
 /** CSS colour for each colour name; CSS variables, so they follow the theme. */
@@ -64,12 +65,16 @@ export function errorText(e: RunError): string {
 
 const INPUT_DEBOUNCE_MS = 250;
 
-export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onRemoveFromChart, onClose, initialId }: ScriptEditorProps) {
+export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onRemoveFromChart, onClose, openRequest }: ScriptEditorProps) {
   const [list, setList] = useState<ScriptList | null>(null);
   const [current, setCurrent] = useState<ScriptFile | null>(null);
   const [dirty, setDirty] = useState(false);
   const [inputs, setInputs] = useState<Inputs>({});
   const [meta, setMeta] = useState<IndicatorMeta | null>(null);
+  /** The settings the last good run declared, to see which defaults the code changed. */
+  const metaRef = useRef<IndicatorMeta | null>(null);
+  /** Bumped when the code moves a field's value, so the number fields show it. */
+  const [fieldRev, setFieldRev] = useState(0);
   const [error, setError] = useState<RunError | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -147,9 +152,24 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
       if (seq !== runSeq.current) return;
       setRunning(false);
       if (result.ok) {
+        // A default changed in the code: its field (and the chart) take the new value.
+        const before = metaRef.current?.inputs;
+        const moved: Inputs = {};
+        for (const spec of result.meta.inputs) {
+          const old = before?.find((s) => s.id === spec.id && s.type === spec.type);
+          if (old && old.default !== spec.default && values[spec.id] !== spec.default) moved[spec.id] = spec.default;
+        }
+        metaRef.current = result.meta;
         setMeta(result.meta);
         setError(null);
         editor.current?.setErrorLine(null);
+        if (Object.keys(moved).length) {
+          inputsRef.current = { ...values, ...moved };
+          setInputs(inputsRef.current);
+          setFieldRev((n) => n + 1);
+          void runRef.current(apply);
+          return;
+        }
         if (apply) onApply(script, values, result);
       } else {
         setError(result.error);
@@ -170,6 +190,7 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
     markDirty(false);
     setRenaming(false);
     setConfirmDelete(false);
+    metaRef.current = null;
     setMeta(null);
     setError(null);
     const use = usesRef.current.find((u) => u.scriptId === script.id);
@@ -238,6 +259,7 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
     setCurrent(null);
     markDirty(false);
     setConfirmDelete(false);
+    metaRef.current = null;
     setMeta(null);
     setError(null);
     editor.current?.setText("");
@@ -248,6 +270,10 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
     const next = { ...inputsRef.current, [id]: value };
     inputsRef.current = next;
     setInputs(next);
+    // The code follows the field: its default becomes this value, lit up for a moment.
+    const ed = editor.current;
+    const edit = ed && setInputDefault(ed.getText(), id, value);
+    if (ed && edit) ed.replace(edit.from, edit.oldTo, edit.text);
     if (inputTimer.current) clearTimeout(inputTimer.current);
     inputTimer.current = setTimeout(() => void runRef.current(true), INPUT_DEBOUNCE_MS);
   };
@@ -271,14 +297,14 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
     };
   }, []);
 
-  // First list, and the script to start with.
+  // First list.
   useEffect(() => {
-    void (async () => {
-      await refresh();
-      if (initialId) void open(initialId);
-    })();
-    // Only on first open.
-  }, []);
+    void refresh();
+  }, [refresh]);
+  // A script asked for from outside (the legend's { }).
+  useEffect(() => {
+    if (openRequest) void open(openRequest.id);
+  }, [openRequest]);
 
   useEffect(() => {
     if (!notice) return;
@@ -459,7 +485,7 @@ export function ScriptEditor({ storage, run, onApply, uses, onToggleVisible, onR
           <h3>Settings</h3>
           {meta.inputs.map((spec) => (
             // Keyed by script too, so a field never shows the previous script's value.
-            <InputField key={`${current.id}:${spec.id}`} spec={spec} value={inputs[spec.id]} onChange={(v) => changeInput(spec.id, v)} />
+            <InputField key={`${current.id}:${spec.id}:${fieldRev}`} spec={spec} value={inputs[spec.id]} onChange={(v) => changeInput(spec.id, v)} />
           ))}
         </form>
       )}
