@@ -1,0 +1,418 @@
+import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject } from "react";
+import {
+  AreaSeries,
+  CandlestickSeries,
+  ColorType,
+  LineSeries,
+  CrosshairMode,
+  createChart,
+  type IChartApi,
+  type ISeriesApi,
+  type LogicalRange,
+  type SeriesType,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import type { Candle, FeedStatus, MarketSource, Pair, Timeframe } from "../data/source";
+import { timeframeSeconds } from "../data/source";
+import { selectedDrawing, type ToolEvent, type ToolState } from "../drawings/tools";
+import { PropertiesPanel } from "./PropertiesPanel";
+import { DrawingsLayer, type LayerColors } from "../chart/DrawingsLayer";
+import type { Theme } from "../theme";
+import { THEMES, drawingPalette } from "../theme";
+import type { ChartType } from "../settings";
+import type { RiskSettings } from "../drawings/positions";
+import { IndicatorLayer } from "../chart/IndicatorLayer";
+import {
+  createIndicatorFeed,
+  type ChartIndicator,
+  type FeedRunner,
+  type IndicatorError,
+  type IndicatorFeed,
+} from "../chart/indicatorFeed";
+import { Legend } from "../chart/Legend";
+import { moveUse, type MoveTarget } from "../chart/placement";
+import type { IndicatorUse } from "../indicators/contract";
+
+interface Props {
+  source: MarketSource;
+  pair: Pair;
+  timeframe: Timeframe;
+  theme: Theme;
+  chartType: ChartType;
+  risk: RiskSettings;
+  tools: ToolState;
+  dispatch: Dispatch<ToolEvent>;
+  onStatus: (s: FeedStatus | "error") => void;
+  /** Indicators to draw, with their code. Pass a stable array (useMemo). */
+  indicators: ChartIndicator[];
+  runner: FeedRunner;
+  /** The chart keeps its current candle list here, for the script editor's Run. */
+  candlesRef: MutableRefObject<Candle[]>;
+  /** A script failed on this chart's candles, or (null) works again. */
+  onIndicatorError: (scriptId: string, error: IndicatorError | null) => void;
+  // Indicator legend (top-left). Each button shows only if its callback is passed.
+  /** The legend's eye: show or hide (IndicatorUse.visible). */
+  onToggleIndicator?: (scriptId: string) => void;
+  onRemoveIndicator?: (scriptId: string) => void;
+  /** The gear: open this indicator's settings. */
+  onIndicatorSettings?: (scriptId: string) => void;
+  /** The { } button: open its code in the script editor. */
+  onIndicatorCode?: (scriptId: string) => void;
+  /**
+   * An indicator was dragged (or "Move to") to another pane. Apply the
+   * update to the indicator list in view and save it, like any other change.
+   */
+  onMoveIndicator?: (update: (uses: IndicatorUse[]) => IndicatorUse[]) => void;
+}
+
+const decimals = (tick: number) => Math.max(0, Math.min(10, Math.round(-Math.log10(tick))));
+
+/** A candle as the series wants it: OHLC for candles, the close for line and area. */
+function toData(type: ChartType, c: Candle) {
+  const time = c.time as UTCTimestamp;
+  return type === "candles" ? { time, open: c.open, high: c.high, low: c.low, close: c.close } : { time, value: c.close };
+}
+
+function layerColors(theme: Theme): LayerColors {
+  const t = THEMES[theme];
+  return { palette: drawingPalette(t), handleFill: t.background, labelText: t.background, up: t.up, down: t.down };
+}
+
+/** #rrggbb → rgba() with the given opacity. */
+function alpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+function seriesColors(type: ChartType, theme: Theme) {
+  const t = THEMES[theme];
+  if (type === "candles") return { upColor: t.up, downColor: t.down, wickUpColor: t.up, wickDownColor: t.down };
+  if (type === "line") return { color: t.link, lineWidth: 2 as const };
+  return { lineColor: t.link, lineWidth: 2 as const, topColor: alpha(t.link, 0.28), bottomColor: alpha(t.link, 0) };
+}
+
+function addMainSeries(chart: IChartApi, type: ChartType, theme: Theme): ISeriesApi<SeriesType> {
+  const def = type === "candles" ? CandlestickSeries : type === "line" ? LineSeries : AreaSeries;
+  return chart.addSeries(def as typeof CandlestickSeries, { borderVisible: false, ...seriesColors(type, theme) } as object);
+}
+
+export function Chart({
+  source,
+  pair,
+  timeframe,
+  theme,
+  chartType,
+  risk,
+  tools,
+  dispatch,
+  onStatus,
+  indicators,
+  runner,
+  candlesRef,
+  onIndicatorError,
+  onToggleIndicator,
+  onRemoveIndicator,
+  onIndicatorSettings,
+  onIndicatorCode,
+  onMoveIndicator,
+}: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  /** The type the current series was made as, and the candles it shows (shared with the type swap). */
+  const typeRef = useRef<ChartType>(chartType);
+  const barsRef = useRef<Candle[]>([]);
+  const timeframeRef = useRef(timeframe);
+  timeframeRef.current = timeframe;
+  const layerRef = useRef<DrawingsLayer | null>(null);
+  const indicatorLayerRef = useRef<IndicatorLayer | null>(null);
+  const feedRef = useRef<IndicatorFeed | null>(null);
+  const onIndicatorErrorRef = useRef(onIndicatorError);
+  onIndicatorErrorRef.current = onIndicatorError;
+  const toolsRef = useRef(tools);
+  toolsRef.current = tools;
+  /** The chart and its indicator layer, once made: the legend draws from them. */
+  const [made, setMade] = useState<{ chart: IChartApi; layer: IndicatorLayer } | null>(null);
+
+  // Create the chart once.
+  useEffect(() => {
+    const chart = createChart(box.current!, {
+      autoSize: true,
+      // TradingView is credited on the About screen, as their licence allows.
+      layout: { attributionLogo: false, fontFamily: "'Geist Mono', ui-monospace, monospace", fontSize: 11 },
+      crosshair: { mode: CrosshairMode.Normal },
+      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 8 },
+      rightPriceScale: { borderVisible: false },
+    });
+    const series = addMainSeries(chart, typeRef.current, theme);
+    const layer = new DrawingsLayer(layerColors(theme));
+    series.attachPrimitive(layer);
+    const indicatorLayer = new IndicatorLayer(chart, series, theme);
+    const feed = createIndicatorFeed({ runner, layer: indicatorLayer, onError: (id, e) => onIndicatorErrorRef.current(id, e) });
+    chartRef.current = chart;
+    seriesRef.current = series;
+    layerRef.current = layer;
+    indicatorLayerRef.current = indicatorLayer;
+    feedRef.current = feed;
+    setMade({ chart, layer: indicatorLayer });
+    return () => {
+      setMade(null);
+      feed.dispose();
+      chart.remove();
+      chartRef.current = seriesRef.current = layerRef.current = null;
+      indicatorLayerRef.current = null;
+      feedRef.current = null;
+    };
+  }, []);
+
+  // Theme colours.
+  useEffect(() => {
+    const t = THEMES[theme];
+    chartRef.current?.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: t.background }, textColor: t["text-secondary"] },
+      grid: { vertLines: { color: t.grid }, horzLines: { color: t.grid } },
+      timeScale: { borderColor: t["border-subtle"] },
+      crosshair: {
+        vertLine: { color: t["border-strong"], labelBackgroundColor: t["panel-header"] },
+        horzLine: { color: t["border-strong"], labelBackgroundColor: t["panel-header"] },
+      },
+    });
+    seriesRef.current?.applyOptions(seriesColors(typeRef.current, theme));
+    layerRef.current?.setColors(layerColors(theme));
+    indicatorLayerRef.current?.setTheme(theme);
+  }, [theme]);
+
+  // Chart type: swap the main series in place. Drawings live on the series, so
+  // the layer moves to the new one; they are time + price, so nothing shifts.
+  useEffect(() => {
+    const chart = chartRef.current!;
+    const old = seriesRef.current!;
+    const layer = layerRef.current!;
+    if (typeRef.current === chartType) return;
+    const format = old.options().priceFormat;
+    typeRef.current = chartType;
+    // Add the new series BEFORE removing the old one: removing the only series in
+    // the price pane deletes that pane, and the candles would land in an indicator's pane.
+    const series = addMainSeries(chart, chartType, theme);
+    series.setSeriesOrder(0); // under the indicator lines, as before
+    series.applyOptions({ priceFormat: format });
+    series.setData(barsRef.current.map((c) => toData(chartType, c)));
+    old.detachPrimitive(layer);
+    series.attachPrimitive(layer);
+    indicatorLayerRef.current!.setMainSeries(series); // markers live on the main series
+    chart.removeSeries(old);
+    seriesRef.current = series;
+  }, [chartType]);
+
+  // Position tools size themselves from the account size, risk % and the pair's quantity step.
+  useEffect(() => {
+    layerRef.current?.setRisk({ ...risk, stepSize: pair.stepSize });
+  }, [risk, pair.stepSize]);
+
+  // Load candles, page older ones on scroll-left, and stream the live candle.
+  useEffect(() => {
+    const chart = chartRef.current!;
+    // The series can be swapped (chart type) while data streams in, so always use the current one.
+    const series = () => seriesRef.current!;
+    const layer = layerRef.current!;
+    const feed = feedRef.current!;
+    const interval = timeframeSeconds(timeframe);
+    const precision = decimals(pair.tickSize);
+    series().applyOptions({ priceFormat: { type: "price", precision, minMove: pair.tickSize } });
+
+    let cancelled = false;
+    let bars: Candle[] = [];
+    let loading = true;
+    let exhausted = false;
+    let stopLive: (() => void) | null = null;
+
+    const publish = () => {
+      barsRef.current = bars;
+      candlesRef.current = bars;
+      series().setData(bars.map((c) => toData(typeRef.current, c)));
+      layer.setData(bars, interval, precision);
+      feed.setCandles(bars, "full");
+    };
+
+    const loadOlder = async (range: LogicalRange | null) => {
+      if (!range || loading || exhausted || bars.length === 0 || range.from > 20) return;
+      loading = true;
+      try {
+        const older = await source.candles(pair.symbol, timeframe, { before: bars[0].time });
+        if (cancelled) return;
+        if (older.length === 0) {
+          exhausted = true;
+          return;
+        }
+        bars = [...older, ...bars];
+        publish();
+        // Keep the view where it was: every index moved right by older.length.
+        chart.timeScale().setVisibleLogicalRange({ from: range.from + older.length, to: range.to + older.length });
+      } catch {
+        // Try again on the next scroll.
+      } finally {
+        loading = false;
+      }
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(loadOlder);
+
+    barsRef.current = [];
+    candlesRef.current = [];
+    feed.reset(); // a new pair or timeframe: the old indicator lines come off at once
+    series().setData([]);
+    source
+      .candles(pair.symbol, timeframe)
+      .then((first) => {
+        if (cancelled) return;
+        bars = first;
+        publish();
+        chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 150), to: bars.length + 8 });
+        loading = false;
+        stopLive = source.subscribe(
+          pair.symbol,
+          timeframe,
+          (c) => {
+            const last = bars[bars.length - 1];
+            if (!last || c.time < last.time) return;
+            if (c.time === last.time) {
+              bars[bars.length - 1] = c;
+              layer.refresh(); // open P&L and outcome follow the live price
+            } else {
+              bars.push(c);
+              layer.setData(bars, interval, precision);
+            }
+            series().update(toData(typeRef.current, c));
+            feed.setCandles(bars, "tick"); // the feed copies the list; bars changes in place
+          },
+          onStatus,
+        );
+      })
+      .catch(() => !cancelled && onStatus("error"));
+
+    return () => {
+      cancelled = true;
+      stopLive?.();
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(loadOlder);
+    };
+  }, [source, pair, timeframe, onStatus]);
+
+  useEffect(() => {
+    // Placement first, so a new indicator's first result lands in its saved pane.
+    indicatorLayerRef.current?.setPlacement(indicators.map((i) => ({ key: i.scriptId, pane: i.pane })));
+    feedRef.current?.setIndicators(indicators);
+  }, [indicators]);
+
+  const legendInputs = useMemo(() => new Map(indicators.map((i) => [i.scriptId, i.inputs])), [indicators]);
+  const onMove = onMoveIndicator
+    ? (key: string, target: MoveTarget) => {
+        const naturals = indicatorLayerRef.current?.naturals() ?? new Map();
+        onMoveIndicator((uses) => moveUse(uses, key, target, naturals));
+      }
+    : undefined;
+
+  // Repaint drawings when they change.
+  useEffect(() => {
+    layerRef.current?.setDrawings(tools.drawings, tools.draft, tools.selectedId);
+  }, [tools.drawings, tools.draft, tools.selectedId]);
+
+  // Pointer input → tool events. Runs in the capture phase, before the chart's
+  // own handlers, so a drag on a drawing moves the drawing instead of the chart.
+  useEffect(() => {
+    const el = box.current!;
+    const chart = chartRef.current!;
+    const layer = layerRef.current!;
+
+    const local = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const inPane = x <= chart.timeScale().width() && y <= r.height - chart.timeScale().height();
+      return { x, y, inPane };
+    };
+    const lockChart = (locked: boolean) => chart.applyOptions({ handleScroll: !locked, handleScale: !locked });
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const { x, y, inPane } = local(e);
+      if (!inPane) return;
+      const point = layer.toPoint(x, y);
+      if (!point) return;
+      const t = toolsRef.current;
+      const hit = t.tool === "select" ? layer.findAt(x, y) : null;
+      if (t.tool !== "select" || hit) {
+        lockChart(true);
+        el.setPointerCapture(e.pointerId);
+      }
+      dispatch({ type: "down", point, hit, barSeconds: timeframeSeconds(timeframeRef.current) });
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const { x, y, inPane } = local(e);
+      const t = toolsRef.current;
+      if (t.draft || t.drag) {
+        const point = layer.toPoint(x, y);
+        if (point) dispatch({ type: "move", point });
+      }
+      el.style.cursor =
+        t.tool !== "select" ? "crosshair" : t.drag ? "grabbing" : inPane && layer.findAt(x, y) ? "pointer" : "";
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      // Stay locked while a two-click shape is still being placed.
+      if (!toolsRef.current.draft) lockChart(false);
+      dispatch({ type: "up" });
+    };
+
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("pointermove", onMove, true);
+    el.addEventListener("pointerup", onUp, true);
+    return () => {
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointermove", onMove, true);
+      el.removeEventListener("pointerup", onUp, true);
+    };
+  }, [dispatch]);
+
+  // A finished or cancelled shape gives the chart back its scrolling.
+  useEffect(() => {
+    if (!tools.draft && !tools.drag) chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
+  }, [tools.draft, tools.drag]);
+
+  // The properties window sits next to the shape's last point, kept inside the chart.
+  // It lives outside the chart element, so its clicks never reach the drawing tools.
+  const editing = tools.editing ? selectedDrawing(tools) : null;
+  let at: { x: number; y: number } | null = null;
+  if (editing && layerRef.current && box.current) {
+    const last = layerRef.current.toPx(editing.points[editing.points.length - 1]);
+    const PANEL_W = 268;
+    const PANEL_H = 214;
+    const w = box.current.clientWidth;
+    const h = box.current.clientHeight;
+    const x = editing.kind === "horizontal" ? 60 : (last?.x ?? 60) + 16;
+    const y = (last?.y ?? 60) + 16;
+    at = {
+      x: Math.max(8, Math.min(x > w - PANEL_W - 80 ? x - PANEL_W - 32 : x, w - PANEL_W - 80)),
+      y: Math.max(8, Math.min(y, h - PANEL_H - 8)),
+    };
+  }
+
+  return (
+    <div className="chart-wrap">
+      <div ref={box} className="chart" />
+      {made && (
+        <Legend
+          chart={made.chart}
+          layer={made.layer}
+          inputs={legendInputs}
+          onToggle={onToggleIndicator}
+          onRemove={onRemoveIndicator}
+          onSettings={onIndicatorSettings}
+          onCode={onIndicatorCode}
+          onMove={onMove}
+        />
+      )}
+      {editing && at && <PropertiesPanel drawing={editing} theme={theme} at={at} dispatch={dispatch} />}
+    </div>
+  );
+}

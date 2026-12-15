@@ -1,0 +1,104 @@
+/* Panels (flexlayout-react) in the teaktree look: square corners, IBM Plex Mono
+   uppercase tab labels, theme colours from src/theme.ts. flexlayout reads
+   --flexlayout-* variables, so mapping them to ours is enough for both themes. */
+
+.tt-layout {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  --flexlayout-color-text: var(--text-primary);
+  --flexlayout-color-background: var(--background);
+  --flexlayout-color-base: var(--background);
+  --flexlayout-color-1: var(--shell);
+  --flexlayout-color-2: var(--shell);
+  --flexlayout-color-3: var(--panel-header);
+  --flexlayout-color-4: var(--border-subtle);
+  --flexlayout-color-5: var(--border-strong);
+  --flexlayout-color-6: var(--border-strong);
+  --flexlayout-color-tabset-background: var(--shell);
+  --flexlayout-color-tabset-divider-line: var(--border-subtle);
+  --flexlayout-color-border-background: var(--shell);
+  --flexlayout-color-border-divider-line: var(--border-subtle);
+  --flexlayout-color-border-tab-content: var(--shell);
+  --flexlayout-color-tab-content: var(--shell);
+  --flexlayout-color-tab-selected: var(--text-primary);
+  --flexlayout-color-tab-selected-background: var(--panel-header);
+  --flexlayout-color-tab-unselected: var(--text-secondary);
+  --flexlayout-color-tab-unselected-background: transparent;
+  --flexlayout-color-border-tab-selected: var(--text-primary);
+  --flexlayout-color-border-tab-selected-background: var(--panel-header);
+  --flexlayout-color-border-tab-unselected: var(--text-secondary);
+  --flexlayout-color-border-tab-unselected-background: transparent;
+  --flexlayout-color-splitter: var(--border-subtle);
+  --flexlayout-color-splitter-hover: var(--border-strong);
+  --flexlayout-color-splitter-drag: var(--link);
+  --flexlayout-color-drag-rect-border: var(--link);
+  --flexlayout-color-drag-rect-background: var(--panel);
+  --flexlayout-color-drag-rect: var(--text-primary);
+  --flexlayout-color-drag1: var(--link);
+  --flexlayout-color-drag2: var(--up);
+  --flexlayout-color-drag1-background: var(--selection-fill);
+  --flexlayout-color-drag2-background: var(--selection-fill);
+  --flexlayout-color-popup-border: var(--border-strong);
+  --flexlayout-color-popup-unselected: var(--text-primary);
+  --flexlayout-color-popup-unselected-background: var(--panel);
+  --flexlayout-color-popup-selected: var(--text-primary);
+  --flexlayout-color-popup-selected-background: var(--layer-hover);
+  --flexlayout-color-icon: var(--text-secondary);
+  --flexlayout-color-overflow: var(--text-secondary);
+  --flexlayout-color-focus: var(--link);
+  --flexlayout-color-edge-marker: var(--border-strong);
+  --flexlayout-color-edge-icon: var(--text-primary);
+  --flexlayout-color-toolbar-button-hover: var(--layer-hover);
+  --flexlayout-color-float-window-header-background: var(--panel-header);
+  --flexlayout-font-family: var(--font-label);
+  --flexlayout-font-size: 12px;
+}
+
+/* Tab labels like the rest of the app: mono, uppercase, square. */
+.tt-layout .flexlayout__tab_button,
+.tt-layout .flexlayout__border_button {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.tt-layout .flexlayout__tab_button--selected { box-shadow: inset 0 -2px 0 var(--up); }
+.tt-layout .flexlayout__border_button--selected { box-shadow: inset 0 2px 0 var(--up); }
+.tt-layout .flexlayout__border_button:hover,
+.tt-layout .flexlayout__tab_button:hover { background: var(--layer-hover); }
+.tt-layout .flexlayout__float_window,
+.tt-layout .flexlayout__popup_menu { border-radius: 0; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.tt-layout .flexlayout__border_bottom { border-top: 1px solid var(--border-subtle); }
+
+/* Each panel fills its slot; what is inside decides its own layout. */
+.tt-panel { position: absolute; inset: 0; display: grid; min-width: 0; min-height: 0; overflow: hidden; }
+.tt-panel > * { min-width: 0; min-height: 0; }
+.tt-panel-chart { background: var(--background); }
+
+/* ---- the script editor in a panel ---- */
+.tt-panel-scripts { container-type: inline-size; }
+.tt-panel .scripts-panel { border-left: 0; }
+/* The panel's tab already says "Script editor". */
+.tt-panel .scripts-header h2 { visibility: hidden; width: 0; }
+/* Wide and short (docked at the bottom): saved scripts and settings on the left, code on the right. */
+@container (min-width: 760px) {
+  .tt-panel .scripts-panel {
+    display: grid;
+    grid-template-columns: minmax(220px, 28%) minmax(0, 1fr);
+    grid-template-rows: var(--bar) auto minmax(0, 1fr) minmax(0, auto) auto;
+    grid-template-areas:
+      "head head"
+      "list tool"
+      "list code"
+      "inputs code"
+      "broken err";
+  }
+  .tt-panel .scripts-header { grid-area: head; }
+  .tt-panel .scripts-list { grid-area: list; max-height: none; border-right: 1px solid var(--border-subtle); border-bottom: 0; }
+  .tt-panel .scripts-broken { grid-area: broken; }
+  .tt-panel .scripts-toolbar { grid-area: tool; }
+  .tt-panel .scripts-code { grid-area: code; min-height: 80px; }
+  .tt-panel .scripts-error { grid-area: err; }
+  .tt-panel .scripts-inputs { grid-area: inputs; max-height: none; border-right: 1px solid var(--border-subtle); }
+}
+.tt-layout { --flexlayout-splitter-size: 4px; --flexlayout-splitter-active-size: 4px; }

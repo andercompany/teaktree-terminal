@@ -1,0 +1,112 @@
+/* Indicator legend (Legend.tsx): top-left of each pane, over the chart. */
+.legend {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+.legend-pane {
+  position: absolute;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: calc(100% - 80px);
+}
+.legend-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  padding: 0 4px;
+  font: 11px/1 var(--font-num);
+  color: var(--text-primary);
+  white-space: nowrap;
+  pointer-events: auto;
+  border: 1px solid transparent;
+}
+.legend-row:hover,
+.legend-row:focus-within,
+.legend-row.has-menu {
+  background: var(--panel);
+  border-color: var(--border-subtle);
+}
+.legend-row.is-hidden .legend-name,
+.legend-row.is-hidden .legend-values { opacity: 0.45; }
+.legend-row.is-dragging { opacity: 0.5; }
+.legend-name { color: var(--text-primary); user-select: none; }
+.legend-name.can-drag { cursor: grab; }
+.legend.is-dragging, .legend.is-dragging .legend-name { cursor: grabbing; }
+.legend-values { display: flex; gap: 8px; }
+.legend-actions { display: flex; align-items: center; gap: 1px; }
+/* Out of sight until the row is hovered, but still reachable with Tab (display: none would not be). */
+.legend-row:not(:hover, :focus-within, .has-menu) .legend-actions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.legend-btn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.legend-btn:hover { background: var(--layer-hover); color: var(--text-primary); }
+.legend-btn:focus-visible { outline: 1px solid var(--link); outline-offset: -1px; }
+.legend-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px 0;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+.legend-menu button {
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: 12px/1.2 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.legend-menu button:hover:not(:disabled),
+.legend-menu button:focus-visible { background: var(--layer-hover); outline: none; }
+.legend-menu button:disabled { color: var(--text-helper); cursor: default; }
+/* While dragging: the pane under the pointer, and the strip that makes a new pane. */
+.legend-drop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border: 1px solid var(--link);
+  background: var(--selection-fill);
+}
+.legend-drop-new {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border-strong);
+  background: var(--panel);
+  color: var(--text-secondary);
+  font: 11px/1 var(--font-label);
+  opacity: 0.85;
+}
+.legend-drop-new.is-on { border-color: var(--link); color: var(--text-primary); background: var(--selection-fill); }

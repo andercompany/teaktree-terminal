@@ -1,0 +1,181 @@
+/* Script editor panel. Same teaktree look as styles.css: square chips,
+   IBM Plex Mono uppercase labels, Geist Mono for code and numbers.
+   Colours are the theme's CSS variables, so dark/light needs nothing here. */
+
+/* The panel's place in the app is set by the workspace layout (src/layout). */
+
+.scripts-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--shell);
+  border-left: 1px solid var(--border-subtle);
+}
+.scripts-panel [hidden] { display: none !important; }
+/* Native parts (scrollbars, number spinners, select lists) follow the theme; App.tsx sets data-theme. */
+:root[data-theme="dark"] .scripts-panel { color-scheme: dark; }
+:root[data-theme="light"] .scripts-panel { color-scheme: light; }
+.scripts-panel * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.scripts-panel .chip { height: 26px; padding: 0 8px; font-size: 11px; gap: 6px; }
+.scripts-panel .chip.danger { background: var(--down); border-color: var(--down); color: var(--text-on-color); }
+.scripts-panel .chip .kbd { height: 16px; font-size: 10px; background: rgba(0, 0, 0, 0.2); color: inherit; }
+
+/* header: title, New, Import, close */
+.scripts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: var(--bar);
+  padding: 0 4px 0 10px;
+  background: var(--panel-header);
+}
+.scripts-header h2 { margin: 0; font: 600 13px var(--font-label); text-transform: uppercase; letter-spacing: 0.02em; }
+.scripts-header-actions { display: flex; align-items: center; gap: 4px; }
+.scripts-header .chip { height: 22px; }
+.scripts-header .close { width: 24px; height: 24px; font-size: 18px; color: var(--text-secondary); }
+.scripts-header .close:hover { color: var(--text-primary); }
+.scripts-menu-wrap { position: relative; }
+.scripts-new-menu { top: 26px; right: 0; min-width: 220px; }
+
+/* saved scripts */
+.scripts-list {
+  flex-shrink: 0;
+  max-height: 28%;
+  min-height: 34px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.scripts-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px 0 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.scripts-list li:last-child { border-bottom: 0; }
+.scripts-list li:hover { background: var(--layer-hover); }
+.scripts-list li.on { background: var(--panel-header); box-shadow: inset 2px 0 0 var(--up); }
+.scripts-open {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 10px;
+  text-align: left;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scripts-row-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.scripts-row-actions .chip { height: 22px; }
+.scripts-empty { padding: 8px 10px !important; color: var(--text-secondary); font-size: 13px; }
+.scripts-broken { flex-shrink: 0; margin: 6px 8px; padding: 6px 8px; border: 1px solid var(--amber); font-size: 12px; color: var(--text-secondary); }
+.scripts-broken ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* the open script: name, export, delete, run */
+.scripts-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 6px 0 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.scripts-name {
+  min-width: 0;
+  padding: 4px 6px;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scripts-name:hover { background: var(--layer-hover); }
+.scripts-dirty { color: var(--amber); }
+.scripts-rename {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--link);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font: 600 13px var(--font-sans);
+}
+.scripts-rename:focus { outline: none; }
+.scripts-confirm { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.scripts-run { font-weight: 600; }
+
+/* code */
+.scripts-code { position: relative; flex: 1; min-height: 120px; }
+.scripts-editor { position: absolute; inset: 0; }
+.scripts-placeholder { margin: 0; padding: 16px 12px; color: var(--text-secondary); font-size: 13px; }
+
+/* the error line under the code */
+.scripts-error {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-helper);
+  font: 12px/1.4 var(--font-num);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scripts-error.bad { color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); }
+
+/* settings made from the script's inputs */
+.scripts-inputs {
+  flex-shrink: 0;
+  max-height: 34%;
+  overflow-y: auto;
+  padding: 4px 10px 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+.scripts-inputs h3 { margin: 6px 0 4px; font: 600 12px var(--font-label); text-transform: uppercase; color: var(--text-secondary); }
+.scripts-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.scripts-field input[type="number"],
+.scripts-field select {
+  width: 120px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.scripts-field input:focus,
+.scripts-field select:focus { outline: none; border-color: var(--link); }
+.scripts-check { justify-content: flex-start; cursor: pointer; }
+.scripts-check input { accent-color: var(--link); width: 15px; height: 15px; margin: 0; }
+.scripts-field .swatch { width: 24px; height: 24px; }
+
+.scripts-notice {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 8px 10px;
+  background: var(--panel-header);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+}

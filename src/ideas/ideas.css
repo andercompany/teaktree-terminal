@@ -1,0 +1,127 @@
+/* Trade ideas: tab strip, ideas list, note. Same teaktree look as styles.css:
+   square chips, IBM Plex Mono uppercase labels, Geist Mono numbers. */
+
+/* ---- tab strip ---- */
+.idea-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: calc(var(--bar) + 6px);
+  padding: 3px 10px 3px 4px;
+  background: var(--shell);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.idea-tab {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  max-width: 220px;
+  border: 1px solid var(--border-subtle);
+  background: var(--panel);
+}
+.idea-tab:hover { border-color: var(--border-strong); }
+/* The open tab: like .chip.on, plus the rail's green edge. */
+.idea-tab.on { background: var(--panel-header); border-color: var(--border-strong); box-shadow: inset 0 -2px 0 var(--up); }
+.idea-tab-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  font: 12px/1 var(--font-label);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.idea-tab.on .idea-tab-label { color: var(--text-primary); font-weight: 600; }
+.idea-tab-title { overflow: hidden; text-overflow: ellipsis; }
+/* Timeframes stay lower case: 1m is a minute, 1M would read as a month. */
+.idea-tab-pair { color: var(--text-helper); font: 11px/1 var(--font-num); text-transform: none; }
+.idea-tab-close {
+  width: 22px;
+  font-size: 15px;
+  color: var(--text-helper);
+}
+.idea-tab-close:hover { color: var(--text-primary); background: var(--layer-hover); }
+.idea-tab-rename {
+  width: 170px;
+  padding: 0 8px;
+  border: 0;
+  outline: 1px solid var(--link);
+  outline-offset: -1px;
+  background: var(--background);
+  color: var(--text-primary);
+  font: 12px var(--font-label);
+}
+.idea-tab-add {
+  flex-shrink: 0;
+  min-width: var(--bar);
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font: 16px/1 var(--font-label);
+}
+.idea-tab-add:hover { color: var(--text-primary); background: var(--layer-hover); border-color: var(--border-strong); }
+.idea-tab-list { font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
+
+/* ---- ideas list (a workspace panel, often narrow) ---- */
+.ideas-panel { display: flex; flex-direction: column; min-height: 0; background: var(--shell); }
+.ideas-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px 12px; }
+.ideas-body p { margin: 0 0 8px; }
+.ideas-body h3 { margin: 6px 0 4px; font: 600 12px var(--font-label); text-transform: uppercase; color: var(--text-secondary); }
+.ideas-body ul { margin: 0; padding-left: 18px; }
+.ideas-body .dialog-actions { justify-content: flex-start; }
+.ideas-list { margin: 0; padding: 0 !important; list-style: none; border: 1px solid var(--border-subtle); }
+.ideas-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ideas-list li:last-child { border-bottom: 0; }
+.ideas-list li:hover { background: var(--layer-hover); }
+.ideas-open { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.ideas-title { display: flex; align-items: center; gap: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ideas-meta { font-size: 12px; color: var(--text-secondary); }
+.ideas-badge {
+  padding: 2px 5px;
+  font: 600 10px/1 var(--font-label);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--panel-header);
+}
+.ideas-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.ideas-actions .chip { height: 26px; padding: 0 8px; font-size: 11px; }
+.ideas-ask { margin-right: 4px; font-size: 13px; color: var(--text-secondary); }
+.chip.danger { background: var(--down); border-color: var(--down); color: var(--text-on-color); }
+.ideas-broken { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--amber); }
+.ideas-broken h3 { margin: 0 0 4px; color: var(--amber); }
+.ideas-broken ul { font-size: 13px; }
+.ideas-error { margin: 10px 0 0; color: var(--down); }
+
+/* ---- note (IdeaNote.tsx; no longer placed by App.tsx, notes become Text drawings) ---- */
+.idea-note { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 8px; background: var(--shell); }
+.idea-note-label { font: 600 12px var(--font-label); text-transform: uppercase; color: var(--text-secondary); }
+.idea-note textarea {
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font: 14px/1.5 var(--font-sans);
+}
+.idea-note textarea:focus { outline: none; border-color: var(--link); }
+.idea-note textarea::placeholder { color: var(--text-helper); }
+
+/* ---- layout hook for App.tsx ---- */
+/* The tab strip gets its own row between the top bar and the workspace. */
+.app.has-idea-tabs { grid-template-rows: 44px calc(var(--bar) + 6px) 1fr var(--bar); }
