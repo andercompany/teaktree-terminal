@@ -621,6 +621,8 @@ export function App() {
                     if (layout && !isShowing(layout, "scripts")) toggleScripts(layout);
                   }}
                   onMoveIndicator={setUses}
+                  volumeProfile={settings.volumeProfile}
+                  marketProfile={settings.marketProfile}
                   risk={risk}
                   tools={tools}
                   dispatch={dispatch}

@@ -7,7 +7,7 @@
 // candles (two 15m, or 15m and 1m together) uses their combined range, so the
 // same half hour can arrive from two sources without counting twice.
 
-import type { Candle } from "../data/source";
+import { timeframeSeconds, type Candle, type Timeframe } from "../data/source";
 import { pocAndValueArea, rowIndex, rowPrice } from "./profile";
 
 export interface TpoRow {
@@ -35,6 +35,9 @@ export interface TpoSession {
 export const TPO_PERIOD = 1800;
 const DAY = 86_400;
 const VALUE_AREA = 0.7;
+
+/** The chart is drawn with a market profile only up to 1h candles; on 4h a day is too narrow for its letters. */
+export const marketProfileFits = (tf: Timeframe) => timeframeSeconds(tf) <= 3600;
 
 /** Period 0 → "A", 25 → "Z", 26 → "a", 47 → "v". */
 const letter = (period: number) => String.fromCharCode(period < 26 ? 65 + period : 97 + period - 26);

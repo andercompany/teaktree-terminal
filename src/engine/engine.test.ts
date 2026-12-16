@@ -252,6 +252,8 @@ describe("engine: settings", () => {
     ideaTabs: { open: [], active: null },
     chartIndicators: [],
     layout: null,
+    volumeProfile: false,
+    marketProfile: false,
   };
 
   it("gives the defaults before anything is saved", async () => {
@@ -267,6 +269,8 @@ describe("engine: settings", () => {
       ideaTabs: { open: ["a", "b"], active: "b" },
       chartIndicators: [],
       layout: { v: 1 as const, model: defaultLayout() },
+      volumeProfile: true,
+      marketProfile: false,
     };
     await engine.saveSettings(s);
     expect(await engine.loadSettings()).toEqual(s);
@@ -301,6 +305,11 @@ describe("engine: settings", () => {
     expect((await engine.loadSettings()).chartIndicators).toEqual(chartIndicators);
     disk.files.set("teaktree.settings", JSON.stringify({ chartIndicators: [{ scriptId: "../x" }, { scriptId: "b2" }] }));
     expect((await engine.loadSettings()).chartIndicators).toEqual([{ scriptId: "b2", inputs: {}, visible: true }]);
+  });
+
+  it("profile switches: anything but true is off, each on its own", async () => {
+    disk.files.set("teaktree.settings", JSON.stringify({ riskPct: 2, volumeProfile: "yes", marketProfile: true }));
+    expect(await engine.loadSettings()).toEqual({ ...DEFAULTS, riskPct: 2, marketProfile: true });
   });
 
   it("saved tabs: bad ids and repeats dropped, a stale active tab falls back to Chart", async () => {

@@ -25,6 +25,8 @@ import { IndicatorStyle } from "../chart/IndicatorStyle";
 import type { PlotStyle } from "../indicators/contract";
 import type { RiskSettings } from "../drawings/positions";
 import { IndicatorLayer } from "../chart/IndicatorLayer";
+import { ProfileLayer, profileColors } from "../chart/ProfileLayer";
+import { marketProfileFits } from "../profile/tpo";
 import {
   createIndicatorFeed,
   type ChartIndicator,
@@ -70,6 +72,9 @@ interface Props {
    * update to the indicator list in view and save it, like any other change.
    */
   onMoveIndicator?: (update: (uses: IndicatorUse[]) => IndicatorUse[]) => void;
+  /** Volume profile (B) and market profile (M) on the price pane. */
+  volumeProfile: boolean;
+  marketProfile: boolean;
 }
 
 const decimals = (tick: number) => Math.max(0, Math.min(10, Math.round(-Math.log10(tick))));
@@ -123,6 +128,8 @@ export function Chart({
   onStyleIndicator,
   onIndicatorCode,
   onMoveIndicator,
+  volumeProfile,
+  marketProfile,
 }: Props) {
   const colors = useMemo(() => chartColors(theme, look), [theme, look]);
   const colorsRef = useRef(colors);
@@ -136,6 +143,7 @@ export function Chart({
   const timeframeRef = useRef(timeframe);
   timeframeRef.current = timeframe;
   const layerRef = useRef<DrawingsLayer | null>(null);
+  const profilesRef = useRef<ProfileLayer | null>(null);
   const indicatorLayerRef = useRef<IndicatorLayer | null>(null);
   const feedRef = useRef<IndicatorFeed | null>(null);
   const onIndicatorErrorRef = useRef(onIndicatorError);
@@ -162,6 +170,9 @@ export function Chart({
     const series = addMainSeries(chart, typeRef.current, colorsRef.current);
     const layer = new DrawingsLayer(layerColors(theme, colorsRef.current));
     series.attachPrimitive(layer);
+    const profiles = new ProfileLayer(profileColors(theme, colorsRef.current));
+    series.attachPrimitive(profiles);
+    profilesRef.current = profiles;
     const indicatorLayer = new IndicatorLayer(chart, series, theme);
     const feed = createIndicatorFeed({ runner, layer: indicatorLayer, onError: (id, e) => onIndicatorErrorRef.current(id, e) });
     chartRef.current = chart;
@@ -174,7 +185,7 @@ export function Chart({
       setMade(null);
       feed.dispose();
       chart.remove();
-      chartRef.current = seriesRef.current = layerRef.current = null;
+      chartRef.current = seriesRef.current = layerRef.current = profilesRef.current = null;
       indicatorLayerRef.current = null;
       feedRef.current = null;
     };
@@ -195,6 +206,7 @@ export function Chart({
     });
     seriesRef.current?.applyOptions(seriesColors(typeRef.current, colors));
     layerRef.current?.setColors(layerColors(theme, colors));
+    profilesRef.current?.setColors(profileColors(theme, colors));
     indicatorLayerRef.current?.setTheme(theme);
   }, [theme, colors]);
 
@@ -215,6 +227,8 @@ export function Chart({
     series.setData(barsRef.current.map((c) => toData(chartType, c)));
     old.detachPrimitive(layer);
     series.attachPrimitive(layer);
+    old.detachPrimitive(profilesRef.current!);
+    series.attachPrimitive(profilesRef.current!);
     indicatorLayerRef.current!.setMainSeries(series); // markers live on the main series
     chart.removeSeries(old);
     seriesRef.current = series;
@@ -231,6 +245,7 @@ export function Chart({
     // The series can be swapped (chart type) while data streams in, so always use the current one.
     const series = () => seriesRef.current!;
     const layer = layerRef.current!;
+    const profiles = profilesRef.current!;
     const feed = feedRef.current!;
     const interval = timeframeSeconds(timeframe);
     const precision = decimals(pair.tickSize);
@@ -247,6 +262,7 @@ export function Chart({
       candlesRef.current = bars;
       series().setData(bars.map((c) => toData(typeRef.current, c)));
       layer.setData(bars, interval, precision);
+      profiles.setData(bars, interval, pair.tickSize);
       feed.setCandles(bars, "full");
     };
 
@@ -275,6 +291,7 @@ export function Chart({
     barsRef.current = [];
     candlesRef.current = [];
     feed.reset(); // a new pair or timeframe: the old indicator lines come off at once
+    profiles.setData([], interval, pair.tickSize);
     series().setData([]);
     source
       .candles(pair.symbol, timeframe)
@@ -294,9 +311,11 @@ export function Chart({
             if (c.time === last.time) {
               bars[bars.length - 1] = c;
               layer.refresh(); // open P&L and outcome follow the live price
+              profiles.refresh();
             } else {
               bars.push(c);
               layer.setData(bars, interval, precision);
+              profiles.setData(bars, interval, pair.tickSize);
             }
             series().update(toData(typeRef.current, c));
             feed.setCandles(bars, "tick"); // the feed copies the list; bars changes in place
@@ -312,6 +331,28 @@ export function Chart({
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(loadOlder);
     };
   }, [source, pair, timeframe, onStatus]);
+
+  // The market profile counts half hours, so it takes 15m candles from the
+  // engine (the last ~10 days), fetched again every minute while it is on.
+  const marketOn = marketProfile && marketProfileFits(timeframe);
+  useEffect(() => profilesRef.current?.setShow({ volume: volumeProfile, market: marketOn }), [volumeProfile, marketOn]);
+  useEffect(() => {
+    const profiles = profilesRef.current!;
+    profiles.setHalfHourCandles([]);
+    if (!marketOn) return;
+    let stopped = false;
+    const load = () =>
+      source.candles(pair.symbol, "15m").then(
+        (c) => !stopped && profiles.setHalfHourCandles(c),
+        () => {}, // tried again in a minute
+      );
+    void load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [source, pair.symbol, marketOn]);
 
   useEffect(() => {
     // Placement first, so a new indicator's first result lands in its saved pane.

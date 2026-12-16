@@ -55,6 +55,9 @@ export interface Settings {
   chartIndicators: IndicatorUse[];
   /** The panel layout, one for the whole app. null = the default layout. */
   layout: SavedLayout | null;
+  /** Volume profile (B) and market profile (M) on the price pane. */
+  volumeProfile: boolean;
+  marketProfile: boolean;
 }
 
 // ideaTabs is a literal, not NO_TABS from ideas/model: the two files import each
@@ -67,6 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ideaTabs: { open: [], active: null },
   chartIndicators: [],
   layout: null,
+  volumeProfile: false,
+  marketProfile: false,
 };
 
 export const SETTINGS_FORMAT = "teaktree-settings";
@@ -92,6 +97,8 @@ export function parseSettings(json: string | null): Settings {
     ideaTabs: parseIdeaTabs(tabs.open, tabs.active),
     chartIndicators: parseIndicatorUses(o.chartIndicators),
     layout: parseLayout(o.layout),
+    volumeProfile: o.volumeProfile === true,
+    marketProfile: o.marketProfile === true,
   };
 }
 
