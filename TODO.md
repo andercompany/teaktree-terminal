@@ -27,6 +27,14 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [x] Phase 4: script editor for custom indicators; QuickJS-wasm sandbox and CodeMirror 6, both chosen by measurement (2026-12-14)
 - [ ] Ander clicks through phases 3 and 4 (`npm run dev`): checklists in `src/ideas/INTEGRATION.md` §6 and `src/scripts/INTEGRATION.md` (end), dark and light mode; writes one indicator of his own
 
+## Order flow (step 2: order-flow features like the paid tools)
+- [x] CVD from the candles' taker buy volume, one click from the menu (2026-12-16)
+- [x] Trade tape (`Shift+T`) with big-trade highlight and Big only (2026-12-16)
+- [ ] Ander clicks through CVD and the tape (`npm run dev`): menu → Add CVD, scroll back, `Shift+T`, Big ≥, Big only, another pair, light mode
+- [ ] Rust engine: `buyVolume` on every candle, `recentTrades`, `subscribeTrades`; port the new contract tests
+- [ ] Bottom bar: every shortcut and the "saved" note fit at 1440 px wide (161 px too wide with the tape key; about 65 px too wide before it; the profile keys add more)
+- [ ] Tape follows an idea tab's pair: built, not yet clicked through in the browser
+
 ## Later
 - [ ] Windows installer, then macOS and Linux builds (GitHub Actions)
 - [ ] Code signing (~USD 220/yr) before the public download

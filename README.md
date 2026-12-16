@@ -21,6 +21,7 @@ npm run build      # typecheck + production build
 - Timeframes 1m, 5m, 15m, 1h, 4h, 1D, 1W. Older candles load as you scroll left; the newest candle updates live.
 - Drawing tools: trendline, horizontal line, rectangle. Click to select, drag the body to move, drag an end to stretch.
 - Drawings are saved per pair, survive a restart, and can be exported or imported as a JSON file (menu `⋯`).
+- Order flow: CVD (cumulative volume delta, from each candle's taker buy volume) in one click from the menu, and a live trade tape (`Shift+T`) with big trades highlighted.
 - Dark and light mode, in the teaktree look.
 
 The source label in the top bar always says where prices come from and how fresh they are.
@@ -35,6 +36,7 @@ Every shortcut is listed in the bar at the bottom of the screen.
 | `1` – `7` | Timeframe 1m … 1W |
 | `V` | Select and move |
 | `T` / `H` / `R` | Trendline / horizontal line / rectangle |
+| `Shift+T` | Trade tape, open or close |
 | `P` | Properties of the selected drawing |
 | `1` – `6` (in properties) | Colour |
 | `W` / `D` (in properties) | Line width / solid or dashed |
@@ -49,7 +51,8 @@ Fast flow: `R`, click, click, `P`, `4`, `O` draws a red rectangle. The next shap
 | Part | Where | Notes |
 |---|---|---|
 | Engine (seam 1) | `src/engine/` | The command list the screen uses for all data and files: pairs, candles, live updates, load and save drawings. Runs in the browser today; the Rust engine will take the same commands. Contract tests run it against a fake Binance. |
-| Market data | `src/data/` | `MarketSource` is the boundary every source plugs into. Binance uses its free public market-data hosts. |
+| Market data | `src/data/` | `MarketSource` is the boundary every source plugs into: candles (with taker buy volume) and trades. Binance uses its free public market-data hosts. |
+| Trade tape | `src/tape/` | The newest 500 trades and the newest 500 big ones, joined by trade id; drawn once per animation frame. |
 | Drawing logic (seam 2) | `src/drawings/tools.ts` | A pure reducer: clicks and keys in, drawings out. Tested. |
 | Drawing file format | `src/drawings/model.ts` | Time + price points with a format version, independent of the chart library. |
 | Painting drawings | `src/chart/DrawingsLayer.ts` | A lightweight-charts series primitive. |
