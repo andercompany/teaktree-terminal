@@ -52,7 +52,7 @@ describe("position maths: short and rounding", () => {
 
 describe("position outcome", () => {
   const H = 3600;
-  const c = (i: number, low: number, high: number): Candle => ({ time: i * H, open: 100, high, low, close: 100, volume: 1 });
+  const c = (i: number, low: number, high: number): Candle => ({ time: i * H, open: 100, high, low, close: 100, volume: 1, buyVolume: 0.5 });
   const long = [p(1 * H, 100), p(5 * H, 95), p(5 * H, 110)];
 
   it("target first", () => {

@@ -7,7 +7,7 @@ import type { Candle } from "../data/source";
 import type { RunResult } from "../indicators/contract";
 import { createIndicatorFeed, type ChartIndicator, type FeedLayer, type IndicatorError } from "./indicatorFeed";
 
-const candle = (time: number, close = 100): Candle => ({ time, open: close, high: close, low: close, close, volume: 1 });
+const candle = (time: number, close = 100): Candle => ({ time, open: close, high: close, low: close, close, volume: 1, buyVolume: 0.5 });
 const bars = (n: number, close = 100) => Array.from({ length: n }, (_, i) => candle(1000 + i * 60, close));
 
 const okResult = (tag: string): RunResult => ({

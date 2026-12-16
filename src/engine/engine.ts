@@ -2,6 +2,8 @@
 // for data and files. Today they run in the browser (web.ts); in the desktop app
 // the same commands go to the Rust engine through Tauri, and the screen does not
 // change. The contract tests in engine.test.ts describe what every engine must do.
+// The Rust engine must fill every field of a Candle, buyVolume included (CVD
+// is built on it).
 
 import type { Drawing } from "../drawings/model";
 import type { MarketSource } from "../data/source";

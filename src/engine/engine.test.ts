@@ -34,7 +34,8 @@ function fakeBinance() {
     }
   }
 
-  const kline = (t: number) => [t * 1000, "100", "110", "90", String(100 + (t % 7)), "5", t * 1000 + 3599999];
+  // All 12 fields, as Binance sends them; index 9 is the taker buy base volume.
+  const kline = (t: number) => [t * 1000, "100", "110", "90", String(100 + (t % 7)), "5", t * 1000 + 3599999, "500", 42, "3.25", "325", "0"];
 
   const fetch: BinanceDeps["fetch"] = async (url) => {
     calls.push(url);
@@ -132,7 +133,7 @@ describe("engine: candles", () => {
   it("returns the newest candles, oldest first", async () => {
     const c = await engine.candles("BTCUSDT", "1h", { limit: 3 });
     expect(c.map((x) => x.time)).toEqual([NOW - 2 * HOUR, NOW - HOUR, NOW]);
-    expect(c[0]).toMatchObject({ open: 100, high: 110, low: 90, volume: 5 });
+    expect(c[0]).toMatchObject({ open: 100, high: 110, low: 90, volume: 5, buyVolume: 3.25 });
   });
 
   it("scroll-back: pages join with no gap and no repeated candle", async () => {
@@ -177,8 +178,8 @@ describe("engine: live updates", () => {
     const ws = fake.sockets[0];
     expect(ws.url).toMatch(/btcusdt@kline_1h$/);
     ws.onopen!();
-    ws.onmessage!({ data: JSON.stringify({ k: { t: NOW * 1000, o: "1", h: "2", l: "0.5", c: "1.5", v: "9" } }) });
-    expect(got).toEqual([{ time: NOW, open: 1, high: 2, low: 0.5, close: 1.5, volume: 9 }]);
+    ws.onmessage!({ data: JSON.stringify({ k: { t: NOW * 1000, o: "1", h: "2", l: "0.5", c: "1.5", v: "9", V: "6.5" } }) });
+    expect(got).toEqual([{ time: NOW, open: 1, high: 2, low: 0.5, close: 1.5, volume: 9, buyVolume: 6.5 }]);
     expect(status).toEqual(["connecting", "live"]);
   });
 

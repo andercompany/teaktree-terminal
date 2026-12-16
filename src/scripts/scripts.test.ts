@@ -235,7 +235,7 @@ describe("templates", () => {
     const n = 120;
     const candles: Candle[] = Array.from({ length: n }, (_, i) => {
       const c = 100 + 10 * Math.sin(i / 6) + i * 0.05;
-      return { time: 1_700_000_000 + i * 3600, open: c, high: c + 1, low: c - 1, close: c, volume: 1 };
+      return { time: 1_700_000_000 + i * 3600, open: c, high: c + 1, low: c - 1, close: c, volume: 1, buyVolume: 0.5 };
     });
     const out: Record<string, Extract<Awaited<ReturnType<typeof runner.run>>, { ok: true }>> = {};
     for (const t of TEMPLATES) {

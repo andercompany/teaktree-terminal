@@ -12,7 +12,8 @@ import { createIndicatorRunner } from "./runner";
 const runner = createIndicatorRunner();
 afterAll(() => runner.dispose());
 
-const golden: Candle[] = fixture.candles;
+// TA-Lib's fixture has no taker split; half the volume stands in for it.
+const golden: Candle[] = fixture.candles.map((c) => ({ ...c, buyVolume: c.volume / 2 }));
 const small = golden.slice(0, 50);
 
 function series(n: number): Candle[] {
@@ -23,7 +24,8 @@ function series(n: number): Candle[] {
   for (let i = 0; i < n; i++) {
     const o = p;
     p = p * (1 + (rnd() - 0.5) * 0.02);
-    out.push({ time: 1_700_000_000 + i * 60, open: o, high: Math.max(o, p) * 1.001, low: Math.min(o, p) * 0.999, close: p, volume: rnd() * 100 });
+    const v = rnd() * 100;
+    out.push({ time: 1_700_000_000 + i * 60, open: o, high: Math.max(o, p) * 1.001, low: Math.min(o, p) * 0.999, close: p, volume: v, buyVolume: v / 2 });
   }
   return out;
 }

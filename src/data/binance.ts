@@ -11,7 +11,8 @@ const names = ASSET_NAMES as Record<string, string>;
 const REST = "https://data-api.binance.vision/api/v3";
 const WS = "wss://data-stream.binance.vision/ws";
 
-type RawKline = [number, string, string, string, string, string, ...unknown[]];
+// open time, open, high, low, close, volume, close time, quote volume, trades, taker buy base volume, ...
+type RawKline = [number, string, string, string, string, string, number, string, number, string, ...unknown[]];
 
 const toCandle = (k: RawKline): Candle => ({
   time: Math.floor(k[0] / 1000),
@@ -20,6 +21,7 @@ const toCandle = (k: RawKline): Candle => ({
   low: +k[3],
   close: +k[4],
   volume: +k[5],
+  buyVolume: +k[9],
 });
 
 /** What Binance needs from the outside world. Tests pass a fake Binance here. */
@@ -95,7 +97,7 @@ export function createBinance(deps: BinanceDeps): MarketSource {
       };
       socket.onmessage = (msg) => {
         const k = JSON.parse(msg.data as string).k;
-        if (k) onCandle({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v });
+        if (k) onCandle({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, buyVolume: +k.V });
       };
       socket.onclose = () => {
         if (stopped) return;

@@ -23,7 +23,13 @@ export interface Candle {
   high: number;
   low: number;
   close: number;
+  /** Base asset traded. */
   volume: number;
+  /**
+   * Base asset bought by takers (aggressive buyers); the rest of `volume` was
+   * sold by takers. Delta = 2 × buyVolume − volume. Every source must fill it.
+   */
+  buyVolume: number;
 }
 
 export interface Pair {
