@@ -361,6 +361,7 @@ describe("engine: settings", () => {
     ideaTabs: { open: [], active: null },
     chartIndicators: [],
     layout: null,
+    tape: { big: {}, bigOnly: false },
   };
 
   it("gives the defaults before anything is saved", async () => {
@@ -376,9 +377,15 @@ describe("engine: settings", () => {
       ideaTabs: { open: ["a", "b"], active: "b" },
       chartIndicators: [],
       layout: { v: 1 as const, model: defaultLayout() },
+      tape: { big: { USDT: 25_000, BTC: 0.5 }, bigOnly: true },
     };
     await engine.saveSettings(s);
     expect(await engine.loadSettings()).toEqual(s);
+  });
+
+  it("the tape's big-trade values are kept per quote currency; a bad one is dropped alone", async () => {
+    disk.files.set("teaktree.settings", JSON.stringify({ tape: { big: { USDT: 5000, BTC: -1, "../x": 3, ETH: "2", FDUSD: 0 }, bigOnly: "yes" } }));
+    expect((await engine.loadSettings()).tape).toEqual({ big: { USDT: 5000, FDUSD: 0 }, bigOnly: false });
   });
 
   it("a broken or partly wrong file falls back to defaults field by field", async () => {

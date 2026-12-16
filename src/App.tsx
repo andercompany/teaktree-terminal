@@ -17,7 +17,8 @@ import { IdeaTabs } from "./ideas/IdeaTabs";
 import { IdeasPanel } from "./ideas/IdeasPanel";
 import type { Model } from "flexlayout-react";
 import { Workspace } from "./layout/Workspace";
-import { hideScripts, isShowing, modelFrom, openIdeas as openIdeasPanel, saveLayout, toggleScripts } from "./layout/actions";
+import { hideScripts, isShowing, modelFrom, openIdeas as openIdeasPanel, saveLayout, toggleScripts, toggleTape } from "./layout/actions";
+import { TapePanel } from "./tape/TapePanel";
 import {
   closeTab,
   duplicateIdea,
@@ -45,8 +46,8 @@ const ScriptEditor = lazy(() => import("./scripts/ScriptEditor").then((m) => ({ 
 
 // One script sandbox for the whole app.
 const runner = createIndicatorRunner();
-import { THEMES, type Theme } from "./theme";
-import { CHART_TYPES, DEFAULT_SETTINGS, nextChartType, type ChartType, type Settings } from "./settings";
+import { chartColors, THEMES, type Theme } from "./theme";
+import { bigTrade, CHART_TYPES, DEFAULT_SETTINGS, nextChartType, type ChartType, type Settings } from "./settings";
 
 const CHART_TYPE_LABEL: Record<ChartType, string> = { candles: "Candles", line: "Line", area: "Area" };
 const chartIcon = (d: string) => (
@@ -371,6 +372,11 @@ export function App() {
         if (layoutRef.current) toggleScripts(layoutRef.current);
         return;
       }
+      // Shift+T: the trade tape (plain T stays the trendline).
+      if (e.key === "T" && e.shiftKey && !toolsRef.current.editing) {
+        if (layoutRef.current) toggleTape(layoutRef.current);
+        return;
+      }
       if (e.key.toLowerCase() === "c" && !toolsRef.current.editing) {
         view.current.pickChartType(nextChartType(view.current.viewChartType));
         return;
@@ -501,6 +507,8 @@ export function App() {
   };
 
   const count = tools.drawings.length;
+  /** The tape's buys and sells use the chart's rising and falling colours. */
+  const tapeColors = useMemo(() => chartColors(theme, settings.look), [theme, settings.look]);
 
   return (
     <div className="app has-idea-tabs">
@@ -565,6 +573,9 @@ export function App() {
               </button>
               <button role="menuitem" onClick={addCvd}>
                 Add CVD (volume delta)
+              </button>
+              <button role="menuitem" onClick={() => layout && toggleTape(layout)}>
+                Trade tape (Shift+T)
               </button>
               <button role="menuitem" onClick={resetLayout}>
                 Reset layout
@@ -677,6 +688,18 @@ export function App() {
                   onDelete={onDelete}
                   onExport={onExport}
                   onImport={onImportIdea}
+                />
+              ),
+              tape: (
+                <TapePanel
+                  source={engine}
+                  pair={viewPair}
+                  buy={tapeColors.up}
+                  sell={tapeColors.down}
+                  big={bigTrade(settings.tape, viewPair.quote)}
+                  bigOnly={settings.tape.bigOnly}
+                  onBig={(v) => setSettings((s) => ({ ...s, tape: { ...s.tape, big: { ...s.tape.big, [viewPair.quote]: v } } }))}
+                  onBigOnly={(bigOnly) => setSettings((s) => ({ ...s, tape: { ...s.tape, bigOnly } }))}
                 />
               ),
             }}

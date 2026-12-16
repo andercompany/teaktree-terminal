@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Actions, Model, type IJsonModel } from "flexlayout-react";
+import { Actions, DockLocation, Model, type IJsonModel } from "flexlayout-react";
 import { clampFloats, clampRect, defaultLayout, LAYOUT_VERSION, offscreenFloats, panelPlaces, parseLayout } from "./model";
-import { closePanel, hideScripts, isShowing, keepFloatsOnScreen, modelFrom, openIdeas, saveLayout, toggleScripts } from "./actions";
+import { closePanel, hideScripts, isShowing, keepFloatsOnScreen, modelFrom, openIdeas, saveLayout, toggleScripts, toggleTape } from "./actions";
 
 const VIEW = { width: 1322, height: 658 }; // 1366x768 minus the fixed bars
 const saved = (model: IJsonModel) => ({ v: LAYOUT_VERSION, model });
@@ -199,5 +199,63 @@ describe("panel actions on the real flexlayout model", () => {
     const r = (m.toJson().subLayouts ?? m.toJson().popouts)![id].rect!;
     expect(r.x + r.width).toBeLessThanOrEqual(200);
     expect(r.y + r.height).toBeLessThanOrEqual(150);
+  });
+});
+
+describe("the trade tape panel", () => {
+  const ids = (m: Model) => (m.toJson().layout.children as { weight: number; children: { id: string }[] }[]).map((s) => s.children[0].id);
+
+  it("Shift+T opens it right of the chart, narrower; again closes it; again brings it back", () => {
+    const m = Model.fromJson(defaultLayout());
+    toggleTape(m);
+    expect(isShowing(m, "tape")).toBe(true);
+    expect(ids(m)).toEqual(["chart", "tape"]);
+    const sets = m.toJson().layout.children as { weight: number }[];
+    expect(sets[1].weight / (sets[0].weight + sets[1].weight)).toBeCloseTo(0.22, 2);
+    toggleTape(m);
+    expect(m.getNodeById("tape")).toBeUndefined();
+    toggleTape(m);
+    expect(isShowing(m, "tape")).toBe(true);
+  });
+
+  it("stacked behind the ideas list, Shift+T brings it to the front instead of closing it", () => {
+    const m = Model.fromJson(defaultLayout());
+    toggleTape(m);
+    openIdeas(m);
+    m.doAction(Actions.moveNode("ideas", m.getNodeById("tape")!.getParent()!.getId(), DockLocation.CENTER, -1, true));
+    expect(isShowing(m, "tape")).toBe(false);
+    toggleTape(m);
+    expect(isShowing(m, "tape")).toBe(true);
+    expect(m.getNodeById("tape")).toBeTruthy();
+  });
+
+  it("moved into the bottom bar, Shift+T opens and collapses the bar", () => {
+    const m = Model.fromJson(defaultLayout());
+    toggleTape(m);
+    const bar = m.getNodeById("scripts")!.getParent()!.getId();
+    m.doAction(Actions.moveNode("tape", bar, DockLocation.CENTER, -1, false));
+    expect(panelPlaces(m.toJson()).tape).toBe("bottom");
+    toggleTape(m);
+    expect(isShowing(m, "tape")).toBe(true);
+    toggleTape(m);
+    expect(isShowing(m, "tape")).toBe(false);
+    expect(m.getNodeById("tape")).toBeTruthy();
+  });
+
+  it("a layout with the tape saves and loads back with it", () => {
+    const m = Model.fromJson(defaultLayout());
+    toggleTape(m);
+    const back = modelFrom(JSON.parse(JSON.stringify(saveLayout(m))), VIEW);
+    expect(back.toJson()).toEqual(m.toJson());
+    expect(panelPlaces(back.toJson()).tape).toBe("main");
+  });
+
+  it("a layout saved before the tape existed still loads as it was", () => {
+    const old = { v: 1, model: { ...defaultLayout(), layout: { type: "row", id: "root", children: [
+      { type: "tabset", id: "main", weight: 70, children: [{ type: "tab", id: "chart", component: "chart" }] },
+      { type: "tabset", id: "side", weight: 30, children: [{ type: "tab", id: "ideas", component: "ideas" }] },
+    ] } } };
+    const m = modelFrom(old, VIEW);
+    expect(panelPlaces(m.toJson())).toEqual({ chart: "main", ideas: "main", scripts: "bottom" });
   });
 });

@@ -41,6 +41,35 @@ export function parseLook(v: unknown): ChartLook {
   };
 }
 
+/** The trade tape (Shift+T). */
+export interface TapeSettings {
+  /**
+   * A trade worth at least this much (price × size, in the pair's quote
+   * currency) is big: highlighted, and kept by bigOnly. One value per quote
+   * currency, so USDT and BTC pairs each keep theirs; see bigTrade.
+   */
+  big: Record<string, number>;
+  bigOnly: boolean;
+}
+
+/** About the biggest 1% of BTCUSDT trades (2026-12-16: 11 of the last 1000). */
+export const DEFAULT_BIG_TRADE = 10_000;
+
+/** The big-trade value for a quote currency. */
+export const bigTrade = (tape: TapeSettings, quote: string) => tape.big[quote] ?? DEFAULT_BIG_TRADE;
+
+/** Reads the tape settings from untrusted JSON; each bad value falls back on its own. */
+export function parseTape(v: unknown): TapeSettings {
+  const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+  const big: Record<string, number> = {};
+  if (typeof o.big === "object" && o.big !== null) {
+    for (const [quote, x] of Object.entries(o.big).slice(0, 64)) {
+      if (/^[A-Z0-9]{1,20}$/.test(quote) && typeof x === "number" && Number.isFinite(x) && x >= 0) big[quote] = x;
+    }
+  }
+  return { big, bigOnly: typeof o.bigOnly === "boolean" ? o.bigOnly : false };
+}
+
 export interface Settings {
   chartType: ChartType;
   /** Candle, line, background and grid colours. */
@@ -55,6 +84,7 @@ export interface Settings {
   chartIndicators: IndicatorUse[];
   /** The panel layout, one for the whole app. null = the default layout. */
   layout: SavedLayout | null;
+  tape: TapeSettings;
 }
 
 // ideaTabs is a literal, not NO_TABS from ideas/model: the two files import each
@@ -67,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ideaTabs: { open: [], active: null },
   chartIndicators: [],
   layout: null,
+  tape: { big: {}, bigOnly: false },
 };
 
 export const SETTINGS_FORMAT = "teaktree-settings";
@@ -92,6 +123,7 @@ export function parseSettings(json: string | null): Settings {
     ideaTabs: parseIdeaTabs(tabs.open, tabs.active),
     chartIndicators: parseIndicatorUses(o.chartIndicators),
     layout: parseLayout(o.layout),
+    tape: parseTape(o.tape),
   };
 }
 

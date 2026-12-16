@@ -17,6 +17,7 @@ const HINTS: { keys: string[]; label: string }[] = [
   { keys: ["N"], label: "Note" },
   { keys: ["C"], label: "Chart type" },
   { keys: ["E"], label: "Scripts" },
+  { keys: ["Shift+T"], label: "Tape" },
   { keys: ["Del"], label: "Delete" },
   { keys: ["Esc"], label: "Cancel" },
 ];
