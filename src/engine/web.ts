@@ -19,6 +19,8 @@ export function createWebEngine(source: MarketSource, storage: IdeaStorage): Eng
     listPairs: () => source.listPairs(),
     candles: (symbol, tf, opts) => source.candles(symbol, tf, opts),
     subscribe: (symbol, tf, onCandle, onStatus) => source.subscribe(symbol, tf, onCandle, onStatus),
+    recentTrades: (symbol, limit) => source.recentTrades(symbol, limit),
+    subscribeTrades: (symbol, onTrades, onStatus) => source.subscribeTrades(symbol, onTrades, onStatus),
     loadDrawings: (symbol) => store.load(symbol),
     saveDrawings: (symbol, drawings) => store.save(symbol, drawings),
     loadSettings: async () => parseSettings(storage.getItem(SETTINGS_KEY)),
