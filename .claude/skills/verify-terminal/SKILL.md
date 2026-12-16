@@ -1,6 +1,6 @@
 ---
 name: verify-terminal
-description: Drive the real teaktree terminal (React + lightweight-charts web UI in apps/terminal) in headless Chrome to prove a change works — launch a private Vite instance, run a scripted user journey, capture screenshots and saved state. Use after changing the chart, drawings, position tools, trade-idea tabs, Settings, the script editor or indicators, or to reproduce a UI bug.
+description: Drive the real teaktree terminal (React + lightweight-charts web UI in apps/terminal) in headless Chrome to prove a change works — launch a private Vite instance, run a scripted user journey, capture screenshots and saved state. Use after changing the chart, drawings, position tools, trade-idea tabs, Settings, the script editor, indicators or the volume and market profiles, or to reproduce a UI bug.
 ---
 
 # Verify teaktree terminal
@@ -58,7 +58,7 @@ Stable handles to use:
 - Tabs by role: `.idea-tab button[role="tab"]`. Tab 0 is `Chart`, and each idea tab is titled with its pair, such as `BTCUSDT`.
 - The keyboard shortcuts are printed in the bottom bar (`.statusbar`). Hover the chart before pressing a tool key.
 - The drawing count is in `.statusbar .saved` (`N drawings · saved …`).
-- Settings live under `localStorage["teaktree.settings"]` (`look`, `chartIndicators`). The other keys are `teaktree.theme`, `teaktree.pair` and `teaktree.timeframe`.
+- Settings live under `localStorage["teaktree.settings"]` (`look`, `chartIndicators`, `volumeProfile`, `marketProfile`). The other keys are `teaktree.theme`, `teaktree.pair` and `teaktree.timeframe`.
 
 ## Evidence
 

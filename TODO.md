@@ -27,6 +27,12 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [x] Phase 4: script editor for custom indicators; QuickJS-wasm sandbox and CodeMirror 6, both chosen by measurement (2026-12-14)
 - [ ] Ander clicks through phases 3 and 4 (`npm run dev`): checklists in `src/ideas/INTEGRATION.md` §6 and `src/scripts/INTEGRATION.md` (end), dark and light mode; writes one indicator of his own
 
+## Order flow (started 2026-12-16)
+- [x] Step 1: volume profile (`B`) and market profile (`M`) from the candles the chart already loads (2026-12-16)
+- [ ] Ander clicks through `B` and `M` (`npm run dev`): 1m–1h, the 4h note, dark and light mode
+- [ ] Volume profile from real trades (Binance aggTrades), so it is exact instead of an estimate
+- [ ] Bottom bar: decide how it shows more keys (it wraps today; at 1280 px it takes three lines)
+
 ## Later
 - [ ] Windows installer, then macOS and Linux builds (GitHub Actions)
 - [ ] Code signing (~USD 220/yr) before the public download
