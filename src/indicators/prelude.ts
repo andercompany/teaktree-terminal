@@ -10,6 +10,7 @@
 //
 // What a script gets as globals:
 //   time, open, high, low, close, volume   number arrays, oldest first
+//   buyVolume                              volume bought by takers; volume − buyVolume was sold
 //   ta                                     the helpers from ta.ts
 //   indicator({ name, overlay })           name and placement (call once, optional)
 //   input.number(id, default, { title, min, max, step })
@@ -30,6 +31,7 @@ export interface ScriptData {
   low: number[];
   close: number[];
   volume: number[];
+  buyVolume: number[];
 }
 
 /** What a run collects before the host checks it. */
@@ -257,6 +259,7 @@ export function createScriptApi(
       low: data.low,
       close: data.close,
       volume: data.volume,
+      buyVolume: data.buyVolume,
       ta: scriptTa,
       indicator,
       input,

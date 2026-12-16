@@ -36,6 +36,7 @@ import { createIndicatorRunner } from "./indicators/runner";
 import type { IndicatorUse, PlotStyle, ScriptFile } from "./indicators/contract";
 import type { ChartIndicator, IndicatorError } from "./chart/indicatorFeed";
 import type { Candle } from "./data/source";
+import { CVD_SCRIPT_ID, CVD_TEMPLATE, ensureScript } from "./scripts/templates";
 
 // CodeMirror (~137 KB gzip) loads only when the script editor first opens.
 // Import nothing else from ./scripts/ScriptEditor or ./scripts/codeEditor here,
@@ -267,6 +268,21 @@ export function App() {
       ),
     [setUses],
   );
+  /** Menu "Add CVD": the one CVD script (made the first time) goes on the chart in view, or is shown if it was hidden. */
+  const addCvd = async () => {
+    let file: ScriptFile;
+    try {
+      file = await ensureScript(engine, CVD_TEMPLATE, CVD_SCRIPT_ID);
+    } catch (e) {
+      return setNotice((e as Error).message);
+    }
+    setScriptFiles((m) => ({ ...m, [file.id]: file }));
+    setUses((list) =>
+      list.some((u) => u.scriptId === file.id)
+        ? list.map((u) => (u.scriptId === file.id ? { ...u, visible: true } : u))
+        : [...list, { scriptId: file.id, inputs: {}, visible: true }],
+    );
+  };
   /** The script editor opens this script ({ } in the legend). A new object each time, so a second click opens it again. */
   const [scriptRequest, setScriptRequest] = useState<{ id: string } | null>(null);
 
@@ -546,6 +562,9 @@ export function App() {
               </button>
               <button role="menuitem" onClick={showScripts}>
                 Script editor (E)
+              </button>
+              <button role="menuitem" onClick={addCvd}>
+                Add CVD (volume delta)
               </button>
               <button role="menuitem" onClick={resetLayout}>
                 Reset layout

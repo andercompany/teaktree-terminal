@@ -7,7 +7,7 @@ import type { Candle } from "../data/source";
 import { createIndicatorRunner } from "../indicators/runner";
 import { parseIndicatorUses, parseScriptFile, scriptFileJson, toScriptFile, UNTITLED } from "./model";
 import { createScriptStore, importScript, scriptFileName, type ListableStorage } from "./store";
-import { scriptFromTemplate, TEMPLATES } from "./templates";
+import { CVD_SCRIPT_ID, CVD_TEMPLATE, ensureScript, scriptFromTemplate, TEMPLATES } from "./templates";
 
 function memoryDisk(): ListableStorage & { files: Map<string, string> } {
   const files = new Map<string, string>();
@@ -216,8 +216,8 @@ describe("templates", () => {
   const runner = createIndicatorRunner();
   afterAll(() => runner.dispose());
 
-  it("includes moving average, RSI, MACD and cross signals", () => {
-    expect(TEMPLATES.map((t) => t.name)).toEqual(["Moving average (EMA)", "RSI", "MACD", "EMA cross signals"]);
+  it("includes moving average, RSI, MACD, cross signals and CVD", () => {
+    expect(TEMPLATES.map((t) => t.name)).toEqual(["Moving average (EMA)", "RSI", "MACD", "EMA cross signals", "CVD"]);
   });
 
   it("each makes a valid script file that declares an indicator", () => {
@@ -265,5 +265,95 @@ describe("templates", () => {
     // A setting changes the result: turning the lines off leaves only the markers.
     const noLines = await runner.run(TEMPLATES[3].source, candles, { lines: false });
     expect(noLines.ok && noLines.plots.length === 0 && noLines.markers.length > 0).toBe(true);
+  });
+});
+
+describe("CVD", () => {
+  const runner = createIndicatorRunner();
+  afterAll(() => runner.dispose());
+
+  const HOUR = 3600;
+  const DAY = 86400;
+  const MONDAY = 1_765_152_000; // Mon 8 Dec 2025 00:00 UTC
+  /** Candles of `step` seconds from `start`, volume 10, taker buys as given. */
+  const bars = (start: number, step: number, buys: number[]): Candle[] =>
+    buys.map((b, i) => ({ time: start + i * step, open: 1, high: 1, low: 1, close: 1, volume: 10, buyVolume: b }));
+  const cvd = async (candles: Candle[], inputs = {}) => {
+    const r = await runner.run(CVD_TEMPLATE.source, candles, inputs);
+    if (!r.ok) throw new Error(`${r.error.kind} on line ${r.error.line}: ${r.error.message}`);
+    return r;
+  };
+  const line = (r: Awaited<ReturnType<typeof cvd>>) => r.plots.find((p) => p.id === "cvd")!.values;
+
+  // Taker buys 7, 2, 6, 9, 1 of 10 each: deltas +4, -6, +2, +8, -8.
+  const BUYS = [7, 2, 6, 9, 1];
+
+  it("adds up each candle's delta and starts again each UTC day on 1h; a day that began before the first candle is blank", async () => {
+    const r = await cvd(bars(MONDAY + 22 * HOUR, HOUR, BUYS)); // Mon 22:00 .. Tue 02:00
+    expect(r.meta.overlay).toBe(false);
+    expect(line(r)).toEqual([null, null, 2, 10, 2]);
+  });
+
+  it("never starts again on 4h and longer, unless asked", async () => {
+    const four = bars(MONDAY + 16 * HOUR, 4 * HOUR, BUYS); // Mon 16:00 .. Tue 08:00
+    expect(line(await cvd(four))).toEqual([4, -2, 0, 8, 0]);
+    expect(line(await cvd(four, { reset: "day" }))).toEqual([null, null, 2, 10, 2]);
+  });
+
+  it("'none' adds up from the first candle; 'week' starts again on Monday 00:00 UTC", async () => {
+    expect(line(await cvd(bars(MONDAY + 22 * HOUR, HOUR, BUYS), { reset: "none" }))).toEqual([4, -2, 0, 8, 0]);
+    const days = bars(MONDAY - 2 * DAY, DAY, BUYS); // Sat .. Wed
+    expect(line(await cvd(days, { reset: "week" }))).toEqual([null, null, 2, 10, 2]);
+  });
+
+  it("with no day start loaded at all, adds up from the first candle rather than show nothing", async () => {
+    expect(line(await cvd(bars(MONDAY + 10 * HOUR, HOUR, BUYS)))).toEqual([4, -2, 0, 8, 0]);
+  });
+
+  it("older candles loading on scroll-back never change a value already shown (day and week)", async () => {
+    let s = 7;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const all = bars(MONDAY - 9 * DAY, HOUR, Array.from({ length: 24 * 20 }, () => Math.round(rnd() * 100) / 10));
+    for (const reset of ["auto", "day", "week"]) {
+      const page = all.slice(-300); // the first page starts mid-day and mid-week
+      const before = line(await cvd(page, { reset }));
+      const after = line(await cvd(all, { reset })).slice(-300);
+      const shown = before.flatMap((v, i) => (v === null ? [] : [i]));
+      expect(shown.length).toBeGreaterThan(100);
+      expect(before[0]).toBeNull();
+      for (const i of shown) expect(after[i]).toBe(before[i]);
+    }
+  });
+
+  it("delta columns: buying above zero, selling below, on request", async () => {
+    const r = await cvd(bars(MONDAY, HOUR, BUYS), { delta: true });
+    expect(r.plots.map((p) => [p.id, p.kind])).toEqual([
+      ["buying", "histogram"],
+      ["selling", "histogram"],
+      ["cvd", "line"],
+    ]);
+    expect(r.plots[0].values).toEqual([4, null, 2, 8, null]);
+    expect(r.plots[1].values).toEqual([null, -6, null, null, -8]);
+    expect((await cvd(bars(MONDAY, HOUR, BUYS))).plots.map((p) => p.id)).toEqual(["cvd"]);
+  });
+});
+
+describe("Add CVD", () => {
+  it("saves the CVD script the first time, then reuses it with the trader's edits", async () => {
+    const store = createScriptStore(memoryDisk());
+    const storage = { loadScript: store.load, saveScript: store.save };
+    const first = await ensureScript(storage, CVD_TEMPLATE, CVD_SCRIPT_ID, 100);
+    expect(first).toMatchObject({ id: CVD_SCRIPT_ID, name: "CVD", source: CVD_TEMPLATE.source });
+    await store.save({ ...first, source: `${first.source}// mine\n`, updatedAt: 200 });
+    expect((await ensureScript(storage, CVD_TEMPLATE, CVD_SCRIPT_ID, 300)).source).toContain("// mine");
+    expect((await store.list()).scripts).toHaveLength(1);
+  });
+
+  it("an unreadable CVD file is an error, and is left as it was", async () => {
+    const disk = memoryDisk();
+    const store = createScriptStore(disk);
+    disk.files.set(`teaktree.script.${CVD_SCRIPT_ID}`, "{ broken");
+    await expect(ensureScript({ loadScript: store.load, saveScript: store.save }, CVD_TEMPLATE, CVD_SCRIPT_ID)).rejects.toThrow("could not be read");
+    expect(disk.files.get(`teaktree.script.${CVD_SCRIPT_ID}`)).toBe("{ broken");
   });
 });

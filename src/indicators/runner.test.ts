@@ -134,7 +134,7 @@ plot(ta.sma(close, 14)); plot(ta.ema(close, 14)); plot(ta.rsi(close, 14));`;
   });
 
   it("the script API collects nothing until called", () => {
-    const api = createScriptApi({} as never, { time: [], open: [], high: [], low: [], close: [], volume: [] }, {}, SCRIPT_CAPS);
+    const api = createScriptApi({} as never, { time: [], open: [], high: [], low: [], close: [], volume: [], buyVolume: [] }, {}, SCRIPT_CAPS);
     expect(api.collect()).toEqual({ meta: { name: "Untitled script", overlay: false, inputs: [] }, plots: [], markers: [] });
   });
 });
@@ -261,5 +261,16 @@ describe("speed", () => {
     console.log(`[speed] EMA+RSI 10k candles, in-process QuickJS: median ${median.toFixed(1)} ms; runs ${times.map((t) => t.toFixed(1)).join(", ")}`);
     // Budget: one full recompute well inside a frame-free 250 ms on this machine class.
     expect(median).toBeLessThan(250);
+  });
+});
+
+describe("candle columns", () => {
+  it("scripts read buyVolume; a source that leaves it out gives no value, not 0", async () => {
+    const three = small.slice(0, 3);
+    expect(ok(await runner.run("plot(buyVolume)", three, {})).plots[0].values).toEqual(three.map((c) => c.buyVolume));
+    const without = three.map(({ buyVolume: _, ...c }) => c) as unknown as Candle[];
+    const r = ok(await runner.run("plot(buyVolume); plot(buyVolume.map((b) => (b < 1 ? 1 : 0)))", without, {}));
+    expect(r.plots[0].values).toEqual([null, null, null]);
+    expect(r.plots[1].values).toEqual([0, 0, 0]);
   });
 });
