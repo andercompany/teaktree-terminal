@@ -5,7 +5,7 @@ import { tpoSessions } from "./tpo";
 const D = Date.UTC(2026, 11, 16) / 1000;
 const DAY = 86_400;
 const MIN = 60;
-const bar = (time: number, low: number, high: number): Candle => ({ time, open: low, high, low, close: high, volume: 1 });
+const bar = (time: number, low: number, high: number): Candle => ({ time, open: low, high, low, close: high, volume: 1, buyVolume: 0.5 });
 
 describe("tpoSessions", () => {
   it("gives no sessions for no candles", () => {

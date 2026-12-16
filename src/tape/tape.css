@@ -1,0 +1,60 @@
+/* The trade tape, in the teaktree look: square corners, IBM Plex Mono labels,
+   Geist Mono numbers. --tape-buy and --tape-sell are the chart's rising and
+   falling colours, set on .tape by TapePanel. */
+
+.tape { display: flex; flex-direction: column; min-height: 0; background: var(--shell); }
+/* One line when the panel is wide enough; the filter wraps to a second line when not. */
+.tape-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: var(--bar);
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.tape-filter { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.tape-pair { font: 600 12px var(--font-label); text-transform: uppercase; }
+.tape-bar .source { font-size: 11px; }
+.tape-big { display: flex; align-items: center; gap: 4px; font: 11px var(--font-label); color: var(--text-secondary); }
+.tape-big input {
+  width: 74px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font: 12px var(--font-num);
+  text-align: right;
+}
+.tape-big input:focus { outline: 1px solid var(--link); outline-offset: -1px; }
+.tape-bar .chip { height: 22px; padding: 0 8px; font-size: 11px; }
+
+.tape-head,
+.tape-row { display: grid; grid-template-columns: 8ch minmax(0, 1fr) minmax(0, 1fr) 6ch; gap: 8px; padding: 0 10px; }
+.tape-head {
+  height: 22px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-helper);
+  font: 11px var(--font-label);
+  text-transform: uppercase;
+}
+.tape-head span:not(:first-child),
+.tape-row span:not(:first-child) { text-align: right; overflow: hidden; }
+.tape-rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.tape-row {
+  height: 18px;
+  align-items: center;
+  font: 12px/18px var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.tape-row span:first-child { color: var(--text-helper); }
+.tape-row.buy { color: var(--tape-buy); }
+.tape-row.sell { color: var(--tape-sell); }
+.tape-row.big { font-weight: 600; }
+.tape-row.big.buy { background: color-mix(in srgb, var(--tape-buy) 20%, transparent); }
+.tape-row.big.sell { background: color-mix(in srgb, var(--tape-sell) 20%, transparent); }
+.tape-empty { margin: 12px 10px; color: var(--text-helper); }

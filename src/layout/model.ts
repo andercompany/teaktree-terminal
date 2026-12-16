@@ -9,10 +9,10 @@
 import type { IJsonModel, IJsonRect, IJsonRowNode, IJsonTabNode } from "flexlayout-react";
 
 /** The panels. Each exists at most once; the id is the panel's name. */
-export const PANELS = ["chart", "scripts", "ideas"] as const;
+export const PANELS = ["chart", "scripts", "ideas", "tape"] as const;
 export type PanelId = (typeof PANELS)[number];
 
-export const PANEL_TITLE: Record<PanelId, string> = { chart: "Chart", scripts: "Script editor", ideas: "Trade ideas" };
+export const PANEL_TITLE: Record<PanelId, string> = { chart: "Chart", scripts: "Script editor", ideas: "Trade ideas", tape: "Tape" };
 
 export const LAYOUT_VERSION = 1;
 export interface SavedLayout {
@@ -33,6 +33,7 @@ export const CHART_TAB: IJsonTabNode = {
 };
 export const SCRIPTS_TAB: IJsonTabNode = { type: "tab", id: "scripts", name: PANEL_TITLE.scripts, component: "scripts" };
 export const IDEAS_TAB: IJsonTabNode = { type: "tab", id: "ideas", name: PANEL_TITLE.ideas, component: "ideas" };
+export const TAPE_TAB: IJsonTabNode = { type: "tab", id: "tape", name: PANEL_TITLE.tape, component: "tape" };
 
 /** Height of the open script editor, and the smallest a panel may get. */
 export const SCRIPTS_HEIGHT = 280;

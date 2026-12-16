@@ -2,8 +2,8 @@
 // floating panels on screen. Each works whatever the user did to the layout
 // (panel moved, stacked, floated or closed).
 
-import { Actions, BorderNode, DockLocation, Model, Rect, TabSetNode, type IJsonModel } from "flexlayout-react";
-import { clampFloats, defaultLayout, IDEAS_TAB, offscreenFloats, parseLayout, SCRIPTS_TAB, LAYOUT_VERSION, type SavedLayout } from "./model";
+import { Actions, BorderNode, DockLocation, Model, Rect, TabSetNode, type IJsonModel, type IJsonTabNode } from "flexlayout-react";
+import { clampFloats, defaultLayout, IDEAS_TAB, offscreenFloats, parseLayout, SCRIPTS_TAB, TAPE_TAB, LAYOUT_VERSION, type SavedLayout } from "./model";
 
 /** A model from the saved settings, or the default one. Floating panels are brought on screen. */
 export function modelFrom(saved: unknown, view: { width: number; height: number }): Model {
@@ -68,24 +68,38 @@ export function hideScripts(model: Model) {
 
 const chartTabset = (model: Model) => model.getNodeById("chart")!.getParent()!.getId();
 
-/** Share of the width a new ideas panel takes next to the chart. */
+/** Share of the width a new ideas or tape panel takes next to the chart. */
 const IDEAS_SHARE = 0.27;
+const TAPE_SHARE = 0.22;
+
+/** Opens a closed panel right of the chart, taking `share` of the row's width. */
+function openRightOfChart(model: Model, tab: IJsonTabNode, share: number) {
+  model.doAction(Actions.addNode({ ...tab }, chartTabset(model), DockLocation.RIGHT, -1, true));
+  // flexlayout splits 50/50; the side panels need far less than the chart.
+  const set = model.getNodeById(tab.id!)?.getParent();
+  const row = set?.getParent();
+  if (!set || !row) return;
+  const kids = row.getChildren();
+  const total = kids.reduce((s, k) => s + ((k as TabSetNode).getWeight?.() ?? 0), 0) || kids.length;
+  const others = kids.filter((k) => k !== set).reduce((s, k) => s + ((k as TabSetNode).getWeight?.() ?? 0), 0) || 1;
+  const weights = kids.map((k) => (k === set ? total * share : (((k as TabSetNode).getWeight?.() ?? 0) / others) * total * (1 - share)));
+  model.doAction(Actions.adjustWeights(row.getId(), weights));
+}
 
 /** The trade ideas list: brought to the front, or opened as a panel right of the chart. */
 export function openIdeas(model: Model) {
   if (model.getNodeById(IDEAS_TAB.id!)) return showPanel(model, IDEAS_TAB.id!);
-  model.doAction(Actions.addNode({ ...IDEAS_TAB }, chartTabset(model), DockLocation.RIGHT, -1, true));
-  // flexlayout splits 50/50; the list needs far less than the chart.
-  const ideasSet = model.getNodeById(IDEAS_TAB.id!)?.getParent();
-  const row = ideasSet?.getParent();
-  if (!ideasSet || !row) return;
-  const kids = row.getChildren();
-  const total = kids.reduce((s, k) => s + ((k as TabSetNode).getWeight?.() ?? 0), 0) || kids.length;
-  const others = kids.filter((k) => k !== ideasSet).reduce((s, k) => s + ((k as TabSetNode).getWeight?.() ?? 0), 0) || 1;
-  const weights = kids.map((k) =>
-    k === ideasSet ? total * IDEAS_SHARE : (((k as TabSetNode).getWeight?.() ?? 0) / others) * total * (1 - IDEAS_SHARE),
-  );
-  model.doAction(Actions.adjustWeights(row.getId(), weights));
+  openRightOfChart(model, IDEAS_TAB, IDEAS_SHARE);
+}
+
+/** Shift+T: the trade tape. Opens right of the chart; closes when showing; a hidden tab comes to the front; in a bar it opens or collapses. */
+export function toggleTape(model: Model) {
+  const id = TAPE_TAB.id!;
+  const node = model.getNodeById(id);
+  if (!node) openRightOfChart(model, TAPE_TAB, TAPE_SHARE);
+  else if (node.getParent() instanceof BorderNode) model.doAction(Actions.selectTab(id));
+  else if (isShowing(model, id)) closePanel(model, id);
+  else showPanel(model, id);
 }
 
 export function closePanel(model: Model, id: string) {

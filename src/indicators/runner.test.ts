@@ -12,7 +12,8 @@ import { createIndicatorRunner } from "./runner";
 const runner = createIndicatorRunner();
 afterAll(() => runner.dispose());
 
-const golden: Candle[] = fixture.candles;
+// TA-Lib's fixture has no taker split; half the volume stands in for it.
+const golden: Candle[] = fixture.candles.map((c) => ({ ...c, buyVolume: c.volume / 2 }));
 const small = golden.slice(0, 50);
 
 function series(n: number): Candle[] {
@@ -23,7 +24,8 @@ function series(n: number): Candle[] {
   for (let i = 0; i < n; i++) {
     const o = p;
     p = p * (1 + (rnd() - 0.5) * 0.02);
-    out.push({ time: 1_700_000_000 + i * 60, open: o, high: Math.max(o, p) * 1.001, low: Math.min(o, p) * 0.999, close: p, volume: rnd() * 100 });
+    const v = rnd() * 100;
+    out.push({ time: 1_700_000_000 + i * 60, open: o, high: Math.max(o, p) * 1.001, low: Math.min(o, p) * 0.999, close: p, volume: v, buyVolume: v / 2 });
   }
   return out;
 }
@@ -132,7 +134,7 @@ plot(ta.sma(close, 14)); plot(ta.ema(close, 14)); plot(ta.rsi(close, 14));`;
   });
 
   it("the script API collects nothing until called", () => {
-    const api = createScriptApi({} as never, { time: [], open: [], high: [], low: [], close: [], volume: [] }, {}, SCRIPT_CAPS);
+    const api = createScriptApi({} as never, { time: [], open: [], high: [], low: [], close: [], volume: [], buyVolume: [] }, {}, SCRIPT_CAPS);
     expect(api.collect()).toEqual({ meta: { name: "Untitled script", overlay: false, inputs: [] }, plots: [], markers: [] });
   });
 });
@@ -259,5 +261,16 @@ describe("speed", () => {
     console.log(`[speed] EMA+RSI 10k candles, in-process QuickJS: median ${median.toFixed(1)} ms; runs ${times.map((t) => t.toFixed(1)).join(", ")}`);
     // Budget: one full recompute well inside a frame-free 250 ms on this machine class.
     expect(median).toBeLessThan(250);
+  });
+});
+
+describe("candle columns", () => {
+  it("scripts read buyVolume; a source that leaves it out gives no value, not 0", async () => {
+    const three = small.slice(0, 3);
+    expect(ok(await runner.run("plot(buyVolume)", three, {})).plots[0].values).toEqual(three.map((c) => c.buyVolume));
+    const without = three.map(({ buyVolume: _, ...c }) => c) as unknown as Candle[];
+    const r = ok(await runner.run("plot(buyVolume); plot(buyVolume.map((b) => (b < 1 ? 1 : 0)))", without, {}));
+    expect(r.plots[0].values).toEqual([null, null, null]);
+    expect(r.plots[1].values).toEqual([0, 0, 0]);
   });
 });

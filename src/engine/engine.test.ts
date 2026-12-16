@@ -2,8 +2,9 @@
 // and an in-memory disk. The Rust engine must pass the same cases.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBinance, type BinanceDeps } from "../data/binance";
-import type { Candle, FeedStatus } from "../data/source";
+import { createBinance, TRADE_BATCH_MS, type BinanceDeps } from "../data/binance";
+import type { Candle, FeedStatus, Trade } from "../data/source";
+import { mergeTrades } from "../data/trades";
 import { DEFAULT_STYLE, type Drawing } from "../drawings/model";
 import type { IdeaStorage } from "../ideas/store";
 import { newIdea, toIdeaFile, type TradeIdea } from "../ideas/model";
@@ -14,6 +15,7 @@ import { defaultLayout } from "../layout/model";
 
 const HOUR = 3600;
 const NOW = 1_765_000_000 - (1_765_000_000 % HOUR); // a fixed "now", on an hour boundary
+const LAST_TRADE = 1000; // the newest trade id recentTrades knows
 
 /** A fake Binance: 5000 hourly candles ending at NOW, answering like the real klines endpoint. */
 function fakeBinance() {
@@ -34,7 +36,10 @@ function fakeBinance() {
     }
   }
 
-  const kline = (t: number) => [t * 1000, "100", "110", "90", String(100 + (t % 7)), "5", t * 1000 + 3599999];
+  // All 12 fields, as Binance sends them; index 9 is the taker buy base volume.
+  const kline = (t: number) => [t * 1000, "100", "110", "90", String(100 + (t % 7)), "5", t * 1000 + 3599999, "500", 42, "3.25", "325", "0"];
+  // Trade ids run up to LAST_TRADE; even ids were sold by the taker (m: buyer was the maker).
+  const aggTrade = (id: number) => ({ a: id, p: String(100 + (id % 5)), q: "0.25", f: 2 * id, l: 2 * id + 1, T: NOW * 1000 + id, m: id % 2 === 0, M: true });
 
   const fetch: BinanceDeps["fetch"] = async (url) => {
     calls.push(url);
@@ -63,6 +68,13 @@ function fakeBinance() {
       for (let t = first; t <= last; t += step) rows.push(kline(t));
       return { ok: true, status: 200, json: async () => rows };
     }
+    if (u.pathname.endsWith("/aggTrades")) {
+      if (u.searchParams.get("symbol") === "NOPE") return { ok: false, status: 400, json: async () => ({}) };
+      const limit = Number(u.searchParams.get("limit") ?? 500);
+      const rows: unknown[] = [];
+      for (let id = LAST_TRADE - limit + 1; id <= LAST_TRADE; id++) rows.push(aggTrade(id));
+      return { ok: true, status: 200, json: async () => rows };
+    }
     return { ok: false, status: 404, json: async () => ({}) };
   };
 
@@ -70,6 +82,8 @@ function fakeBinance() {
     deps: { fetch, WebSocket: FakeSocket } as BinanceDeps,
     calls,
     sockets,
+    /** A live aggTrade message for trade `id`, as the stream sends it. */
+    tradeMessage: (id: number) => ({ data: JSON.stringify({ e: "aggTrade", E: NOW * 1000 + id, s: "BTCUSDT", ...aggTrade(id) }) }),
     failPairsTimes: (n: number) => (failPairs = n),
   };
 }
@@ -132,7 +146,7 @@ describe("engine: candles", () => {
   it("returns the newest candles, oldest first", async () => {
     const c = await engine.candles("BTCUSDT", "1h", { limit: 3 });
     expect(c.map((x) => x.time)).toEqual([NOW - 2 * HOUR, NOW - HOUR, NOW]);
-    expect(c[0]).toMatchObject({ open: 100, high: 110, low: 90, volume: 5 });
+    expect(c[0]).toMatchObject({ open: 100, high: 110, low: 90, volume: 5, buyVolume: 3.25 });
   });
 
   it("scroll-back: pages join with no gap and no repeated candle", async () => {
@@ -177,8 +191,8 @@ describe("engine: live updates", () => {
     const ws = fake.sockets[0];
     expect(ws.url).toMatch(/btcusdt@kline_1h$/);
     ws.onopen!();
-    ws.onmessage!({ data: JSON.stringify({ k: { t: NOW * 1000, o: "1", h: "2", l: "0.5", c: "1.5", v: "9" } }) });
-    expect(got).toEqual([{ time: NOW, open: 1, high: 2, low: 0.5, close: 1.5, volume: 9 }]);
+    ws.onmessage!({ data: JSON.stringify({ k: { t: NOW * 1000, o: "1", h: "2", l: "0.5", c: "1.5", v: "9", V: "6.5" } }) });
+    expect(got).toEqual([{ time: NOW, open: 1, high: 2, low: 0.5, close: 1.5, volume: 9, buyVolume: 6.5 }]);
     expect(status).toEqual(["connecting", "live"]);
   });
 
@@ -209,6 +223,101 @@ describe("engine: live updates", () => {
     vi.advanceTimersByTime(60_000);
     expect(fake.sockets).toHaveLength(1);
     expect(fake.sockets[0].closed).toBe(true);
+  });
+});
+
+describe("engine: recent trades", () => {
+  it("lists the latest trades, oldest first, with the taker's side", async () => {
+    const trades = await engine.recentTrades("BTCUSDT", 3);
+    expect(fake.calls.at(-1)).toContain("/aggTrades?symbol=BTCUSDT&limit=3");
+    expect(trades).toEqual([
+      { id: 998, time: NOW * 1000 + 998, price: 103, qty: 0.25, side: "sell" },
+      { id: 999, time: NOW * 1000 + 999, price: 104, qty: 0.25, side: "buy" },
+      { id: 1000, time: NOW * 1000 + 1000, price: 100, qty: 0.25, side: "sell" },
+    ]);
+  });
+
+  it("asks for 500 when no limit is given", async () => {
+    expect(await engine.recentTrades("BTCUSDT")).toHaveLength(500);
+    expect(fake.calls.at(-1)).toContain("limit=500");
+  });
+
+  it("reports a Binance error instead of returning nothing", async () => {
+    await expect(engine.recentTrades("NOPE")).rejects.toThrow("Binance answered 400");
+  });
+});
+
+describe("engine: live trades", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("streams trades in batches, oldest first, with the taker's side, and reports its status", () => {
+    const batches: Trade[][] = [];
+    const status: FeedStatus[] = [];
+    engine.subscribeTrades("BTCUSDT", (t) => batches.push(t), (s) => status.push(s));
+    const ws = fake.sockets[0];
+    expect(ws.url).toMatch(/btcusdt@aggTrade$/);
+    ws.onopen!();
+    for (const id of [1001, 1002, 1003]) ws.onmessage!(fake.tradeMessage(id));
+    vi.advanceTimersByTime(TRADE_BATCH_MS);
+    expect(batches).toEqual([
+      [
+        { id: 1001, time: NOW * 1000 + 1001, price: 101, qty: 0.25, side: "buy" },
+        { id: 1002, time: NOW * 1000 + 1002, price: 102, qty: 0.25, side: "sell" },
+        { id: 1003, time: NOW * 1000 + 1003, price: 103, qty: 0.25, side: "buy" },
+      ],
+    ]);
+    ws.onmessage!(fake.tradeMessage(1004));
+    vi.advanceTimersByTime(TRADE_BATCH_MS);
+    expect(batches.map((b) => b.map((t) => t.id))).toEqual([[1001, 1002, 1003], [1004]]);
+    expect(status).toEqual(["connecting", "live"]);
+  });
+
+  it("reconnects after a drop with the same waits as candles", () => {
+    const status: FeedStatus[] = [];
+    engine.subscribeTrades("BTCUSDT", () => {}, (s) => status.push(s));
+    const waits: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const before = fake.sockets.length;
+      fake.sockets.at(-1)!.onclose!();
+      let waited = 0;
+      while (fake.sockets.length === before) {
+        vi.advanceTimersByTime(1000);
+        waited += 1000;
+      }
+      waits.push(waited / 1000);
+    }
+    expect(waits).toEqual([1, 2, 4, 8, 16, 30, 30]);
+    expect(fake.sockets.at(-1)!.url).toMatch(/btcusdt@aggTrade$/);
+    fake.sockets.at(-1)!.onopen!();
+    expect(status.at(-1)).toBe("live");
+  });
+
+  it("stop closes the stream, drops a half-filled batch and never reconnects", () => {
+    const batches: Trade[][] = [];
+    const stop = engine.subscribeTrades("BTCUSDT", (t) => batches.push(t), () => {});
+    fake.sockets[0].onopen!();
+    fake.sockets[0].onmessage!(fake.tradeMessage(1001));
+    stop();
+    fake.sockets[0].onclose!();
+    vi.advanceTimersByTime(60_000);
+    expect(batches).toEqual([]);
+    expect(fake.sockets).toHaveLength(1);
+    expect(fake.sockets[0].closed).toBe(true);
+  });
+
+  it("the list and the stream number trades alike, so merging by id shows each trade once", async () => {
+    let streamed: Trade[] = [];
+    engine.subscribeTrades("BTCUSDT", (t) => (streamed = mergeTrades(streamed, t, 500)), () => {});
+    fake.sockets[0].onopen!();
+    // The stream starts before the list arrives: trades 999 and 1000 come from both.
+    for (const id of [999, 1000, 1001]) fake.sockets[0].onmessage!(fake.tradeMessage(id));
+    vi.advanceTimersByTime(TRADE_BATCH_MS);
+    const listed = await engine.recentTrades("BTCUSDT", 3);
+    expect(listed.find((t) => t.id === 1000)).toEqual(streamed.find((t) => t.id === 1000));
+    expect(mergeTrades(streamed, listed, 500).map((t) => t.id)).toEqual([998, 999, 1000, 1001]);
+    expect(mergeTrades(listed, streamed, 500).map((t) => t.id)).toEqual([998, 999, 1000, 1001]);
+    expect(mergeTrades(listed, streamed, 2).map((t) => t.id)).toEqual([1000, 1001]);
   });
 });
 
@@ -254,6 +363,7 @@ describe("engine: settings", () => {
     layout: null,
     volumeProfile: false,
     marketProfile: false,
+    tape: { big: {}, bigOnly: false },
   };
 
   it("gives the defaults before anything is saved", async () => {
@@ -271,9 +381,15 @@ describe("engine: settings", () => {
       layout: { v: 1 as const, model: defaultLayout() },
       volumeProfile: true,
       marketProfile: false,
+      tape: { big: { USDT: 25_000, BTC: 0.5 }, bigOnly: true },
     };
     await engine.saveSettings(s);
     expect(await engine.loadSettings()).toEqual(s);
+  });
+
+  it("the tape's big-trade values are kept per quote currency; a bad one is dropped alone", async () => {
+    disk.files.set("teaktree.settings", JSON.stringify({ tape: { big: { USDT: 5000, BTC: -1, "../x": 3, ETH: "2", FDUSD: 0 }, bigOnly: "yes" } }));
+    expect((await engine.loadSettings()).tape).toEqual({ big: { USDT: 5000, FDUSD: 0 }, bigOnly: false });
   });
 
   it("a broken or partly wrong file falls back to defaults field by field", async () => {

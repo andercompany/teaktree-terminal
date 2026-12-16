@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Candle } from "../data/source";
 import { rowSizeFor, volumeProfile } from "./profile";
 
-const bar = (low: number, high: number, volume: number, time = 0): Candle => ({ time, open: low, high, low, close: high, volume });
+const bar = (low: number, high: number, volume: number, time = 0): Candle => ({ time, open: low, high, low, close: high, volume, buyVolume: volume / 2 });
 /** A candle that stays inside row k (row size rs), so all its volume lands there. */
 const inRow = (k: number, rs: number, volume: number) => bar(k * rs + rs * 0.2, k * rs + rs * 0.6, volume);
 
@@ -118,7 +118,7 @@ describe("speed", () => {
       price = Math.round((price + (rand() - 0.5) * 60) * 100) / 100;
       const high = Math.max(open, price) + Math.round(rand() * 2000) / 100;
       const low = Math.min(open, price) - Math.round(rand() * 2000) / 100;
-      return { time: start + i * 60, open, high, low, close: price, volume: rand() * 20 };
+      return { time: start + i * 60, open, high, low, close: price, volume: rand() * 20, buyVolume: 0 };
     });
   }
   const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[2];

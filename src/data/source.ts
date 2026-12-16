@@ -23,7 +23,13 @@ export interface Candle {
   high: number;
   low: number;
   close: number;
+  /** Base asset traded. */
   volume: number;
+  /**
+   * Base asset bought by takers (aggressive buyers); the rest of `volume` was
+   * sold by takers. Delta = 2 × buyVolume − volume. Every source must fill it.
+   */
+  buyVolume: number;
 }
 
 export interface Pair {
@@ -36,6 +42,18 @@ export interface Pair {
   tickSize: number;
   /** Smallest quantity step, e.g. 0.00001. 0 when unknown (sizes are then not rounded). */
   stepSize: number;
+}
+
+/** One trade. side = the taker's side: "buy" lifted an ask, "sell" hit a bid. */
+export interface Trade {
+  /** Rises with every trade; the same trade has the same id in recentTrades and the live stream. */
+  id: number;
+  /** Unix milliseconds. */
+  time: number;
+  price: number;
+  /** Base asset. */
+  qty: number;
+  side: "buy" | "sell";
 }
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
@@ -52,4 +70,12 @@ export interface MarketSource {
     onCandle: (c: Candle) => void,
     onStatus: (s: FeedStatus) => void,
   ): () => void;
+  /** The latest `limit` trades (default 500), oldest first. */
+  recentTrades(symbol: string, limit?: number): Promise<Trade[]>;
+  /**
+   * Live trades, a batch at a time, oldest first, with the same reconnect
+   * waits as `subscribe`. Trades missed while reconnecting are not replayed:
+   * call recentTrades on "live" and drop repeats by id. Returns a function that stops them.
+   */
+  subscribeTrades(symbol: string, onTrades: (t: Trade[]) => void, onStatus: (s: FeedStatus) => void): () => void;
 }

@@ -31,7 +31,12 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [x] Step 1: volume profile (`B`) and market profile (`M`) from the candles the chart already loads (2026-12-16)
 - [ ] Ander clicks through `B` and `M` (`npm run dev`): 1m–1h, the 4h note, dark and light mode
 - [ ] Volume profile from real trades (Binance aggTrades), so it is exact instead of an estimate
-- [ ] Bottom bar: decide how it shows more keys (it wraps today; at 1280 px it takes three lines)
+- [x] CVD from the candles' taker buy volume, one click from the menu (2026-12-16)
+- [x] Trade tape (`Shift+T`) with big-trade highlight and Big only (2026-12-16)
+- [ ] Ander clicks through CVD and the tape (`npm run dev`): menu → Add CVD, scroll back, `Shift+T`, Big ≥, Big only, another pair, light mode
+- [ ] Rust engine: `buyVolume` on every candle, `recentTrades`, `subscribeTrades`; port the new contract tests
+- [ ] Bottom bar: decide how it shows more keys (it wraps today, two lines at 1440 and 1280 px)
+- [ ] Tape follows an idea tab's pair: built, not yet clicked through in the browser
 
 ## Later
 - [ ] Windows installer, then macOS and Linux builds (GitHub Actions)

@@ -13,7 +13,7 @@ This folder is the maintained source for verifying what a user of the teaktree t
 - Start each journey with `ready()`.
 - Before a drawing-tool key, move the mouse over the chart: tool keys act on the chart under the pointer.
 - Prefer `aria-label`s and tab roles. Fall back to the class names listed in SKILL.md.
-- Shortcut keys are literal: `S` short, `L` long, `T` trendline, `H` horizontal, `R` rectangle, `N` note, `E` scripts, `C` chart type, `B` volume profile, `M` market profile, `1`–`7` timeframe, `/` search, `Esc` cancel.
+- Shortcut keys are literal: `S` short, `L` long, `T` trendline, `H` horizontal, `R` rectangle, `N` note, `E` scripts, `C` chart type, `B` volume profile, `M` market profile, `Shift+T` trade tape, `1`–`7` timeframe, `/` search, `Esc` cancel.
 
 ## Proof and skip reporting
 
@@ -28,3 +28,4 @@ This folder is the maintained source for verifying what a user of the teaktree t
 - [Chart Settings](./chart-settings.md): candle colours, grid and mode, from the top-bar gear.
 - [Script editor and indicator lines](./scripts-indicators.md): the setting ↔ code sync, and the legend gear's line colours window.
 - [Volume profile and market profile](./profiles.md): `B` and `M`, the menu items, the 4h note, and keys that must not fire; reading the canvas by pixel counts.
+- [Order flow](./order-flow.md): CVD from the menu, its values on scroll-back, and the trade tape (`Shift+T`).

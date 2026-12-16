@@ -24,9 +24,12 @@ export const WATCHDOG_MARGIN_MS = 500;
 export const LOAD_TIMEOUT_MS = 10_000;
 
 /** Candle columns, in the order packCandles lays them out. */
-export const COLUMNS = ["time", "open", "high", "low", "close", "volume"] as const;
+export const COLUMNS = ["time", "open", "high", "low", "close", "volume", "buyVolume"] as const;
 
-/** Candles as one flat Float64Array: all times, then all opens, … then all volumes. */
+/**
+ * Candles as one flat Float64Array: all times, then all opens, … then all buy
+ * volumes. A missing number becomes NaN, which scripts read as "no value".
+ */
 export function packCandles(candles: Candle[]): Float64Array {
   const n = candles.length;
   const out = new Float64Array(n * COLUMNS.length);
@@ -38,6 +41,7 @@ export function packCandles(candles: Candle[]): Float64Array {
     out[3 * n + i] = c.low;
     out[4 * n + i] = c.close;
     out[5 * n + i] = c.volume;
+    out[6 * n + i] = c.buyVolume;
   }
   return out;
 }

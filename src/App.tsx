@@ -17,7 +17,8 @@ import { IdeaTabs } from "./ideas/IdeaTabs";
 import { IdeasPanel } from "./ideas/IdeasPanel";
 import type { Model } from "flexlayout-react";
 import { Workspace } from "./layout/Workspace";
-import { hideScripts, isShowing, modelFrom, openIdeas as openIdeasPanel, saveLayout, toggleScripts } from "./layout/actions";
+import { hideScripts, isShowing, modelFrom, openIdeas as openIdeasPanel, saveLayout, toggleScripts, toggleTape } from "./layout/actions";
+import { TapePanel } from "./tape/TapePanel";
 import {
   closeTab,
   duplicateIdea,
@@ -36,6 +37,7 @@ import { createIndicatorRunner } from "./indicators/runner";
 import type { IndicatorUse, PlotStyle, ScriptFile } from "./indicators/contract";
 import type { ChartIndicator, IndicatorError } from "./chart/indicatorFeed";
 import type { Candle } from "./data/source";
+import { CVD_SCRIPT_ID, CVD_TEMPLATE, ensureScript } from "./scripts/templates";
 
 // CodeMirror (~137 KB gzip) loads only when the script editor first opens.
 // Import nothing else from ./scripts/ScriptEditor or ./scripts/codeEditor here,
@@ -44,9 +46,9 @@ const ScriptEditor = lazy(() => import("./scripts/ScriptEditor").then((m) => ({ 
 
 // One script sandbox for the whole app.
 const runner = createIndicatorRunner();
-import { THEMES, type Theme } from "./theme";
-import { CHART_TYPES, DEFAULT_SETTINGS, nextChartType, type ChartType, type Settings } from "./settings";
 import { marketProfileFits } from "./profile/tpo";
+import { chartColors, THEMES, type Theme } from "./theme";
+import { bigTrade, CHART_TYPES, DEFAULT_SETTINGS, nextChartType, type ChartType, type Settings } from "./settings";
 
 const CHART_TYPE_LABEL: Record<ChartType, string> = { candles: "Candles", line: "Line", area: "Area" };
 const chartIcon = (d: string) => (
@@ -281,6 +283,21 @@ export function App() {
       ),
     [setUses],
   );
+  /** Menu "Add CVD": the one CVD script (made the first time) goes on the chart in view, or is shown if it was hidden. */
+  const addCvd = async () => {
+    let file: ScriptFile;
+    try {
+      file = await ensureScript(engine, CVD_TEMPLATE, CVD_SCRIPT_ID);
+    } catch (e) {
+      return setNotice((e as Error).message);
+    }
+    setScriptFiles((m) => ({ ...m, [file.id]: file }));
+    setUses((list) =>
+      list.some((u) => u.scriptId === file.id)
+        ? list.map((u) => (u.scriptId === file.id ? { ...u, visible: true } : u))
+        : [...list, { scriptId: file.id, inputs: {}, visible: true }],
+    );
+  };
   /** The script editor opens this script ({ } in the legend). A new object each time, so a second click opens it again. */
   const [scriptRequest, setScriptRequest] = useState<{ id: string } | null>(null);
 
@@ -367,6 +384,11 @@ export function App() {
       // E: the script editor. A panel, not a dialog: drawing keys keep working, Esc stays "cancel".
       if (e.key.toLowerCase() === "e" && !toolsRef.current.editing) {
         if (layoutRef.current) toggleScripts(layoutRef.current);
+        return;
+      }
+      // Shift+T: the trade tape (plain T stays the trendline).
+      if (e.key === "T" && e.shiftKey && !toolsRef.current.editing) {
+        if (layoutRef.current) toggleTape(layoutRef.current);
         return;
       }
       if (e.key.toLowerCase() === "c" && !toolsRef.current.editing) {
@@ -504,6 +526,8 @@ export function App() {
   };
 
   const count = tools.drawings.length;
+  /** The tape's buys and sells use the chart's rising and falling colours. */
+  const tapeColors = useMemo(() => chartColors(theme, settings.look), [theme, settings.look]);
 
   return (
     <div className="app has-idea-tabs">
@@ -581,6 +605,12 @@ export function App() {
                 onClick={() => toggleProfile("marketProfile")}
               >
                 {settings.marketProfile ? "✓ " : ""}Market profile (M)
+              </button>
+              <button role="menuitem" onClick={addCvd}>
+                Add CVD (volume delta)
+              </button>
+              <button role="menuitem" onClick={() => layout && toggleTape(layout)}>
+                Trade tape (Shift+T)
               </button>
               <button role="menuitem" onClick={resetLayout}>
                 Reset layout
@@ -695,6 +725,18 @@ export function App() {
                   onDelete={onDelete}
                   onExport={onExport}
                   onImport={onImportIdea}
+                />
+              ),
+              tape: (
+                <TapePanel
+                  source={engine}
+                  pair={viewPair}
+                  buy={tapeColors.up}
+                  sell={tapeColors.down}
+                  big={bigTrade(settings.tape, viewPair.quote)}
+                  bigOnly={settings.tape.bigOnly}
+                  onBig={(v) => setSettings((s) => ({ ...s, tape: { ...s.tape, big: { ...s.tape.big, [viewPair.quote]: v } } }))}
+                  onBigOnly={(bigOnly) => setSettings((s) => ({ ...s, tape: { ...s.tape, bigOnly } }))}
                 />
               ),
             }}
