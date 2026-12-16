@@ -17,7 +17,7 @@ import type { Candle } from "../data/source";
 import { isPosition, type Drawing, type DrawingColor, type Point, type PositionKind } from "../drawings/model";
 import { openPnl, positionOutcome, positionStats, type RiskSettings } from "../drawings/positions";
 import type { Hit } from "../drawings/tools";
-import { distToSegment, logicalToTime, type Px, timeToLogical } from "./coords";
+import { distToSegment, logicalToTime, logicalToX, type Px, timeToLogical } from "./coords";
 import { hitTextBox, layoutTextBox, textFont, TEXT_PAD_X, TEXT_PAD_Y, type TextBoxLayout } from "./textBox";
 
 export interface LayerColors {
@@ -114,7 +114,8 @@ export class DrawingsLayer implements ISeriesPrimitive<Time> {
   toPx(p: Point): Px | null {
     if (!this.chart || !this.series) return null;
     const logical = timeToLogical(this.times, this.interval, p.time) as Logical;
-    const x = this.chart.timeScale().logicalToCoordinate(logical);
+    const ts = this.chart.timeScale();
+    const x = logicalToX((l) => ts.logicalToCoordinate(l as Logical), logical);
     const y = this.series.priceToCoordinate(p.price);
     return x === null || y === null ? null : { x, y };
   }

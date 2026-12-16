@@ -29,6 +29,20 @@ export function logicalToTime(times: number[], interval: number, logical: number
   return times[i] + (logical - i) * (times[i + 1] - times[i]);
 }
 
+/**
+ * Pixel x for a bar index that may fall between bars. lightweight-charts only
+ * places whole bars (it returns 0 for 999.5), so a drawing made on 1h and seen
+ * on 4h would collapse onto the left edge. Interpolate between the two whole
+ * bars around it instead.
+ */
+export function logicalToX(chartX: (logical: number) => number | null, logical: number): number | null {
+  const i = Math.floor(logical);
+  const a = chartX(i);
+  if (a === null || i === logical) return a;
+  const b = chartX(i + 1);
+  return b === null ? null : a + (logical - i) * (b - a);
+}
+
 export interface Px {
   x: number;
   y: number;

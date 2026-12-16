@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distToSegment, logicalToTime, timeToLogical } from "./coords";
+import { distToSegment, logicalToTime, logicalToX, timeToLogical } from "./coords";
 import { searchPairs } from "../components/SymbolSearch";
 
 const times = [1000, 1060, 1120, 1180]; // 1-minute bars
@@ -24,6 +24,27 @@ describe("time ↔ bar index", () => {
     const fiveMin = [0, 300, 600, 900];
     const t = 450; // drawn at 00:07:30
     expect(logicalToTime(fiveMin, 300, timeToLogical(fiveMin, 300, t))).toBe(t);
+  });
+});
+
+describe("bar index → pixel x", () => {
+  // Like lightweight-charts: whole bars only (a fractional index gives 0), 10 px apart, bar 0 at x = 100.
+  const chartX = (logical: number) => (Number.isInteger(logical) ? 100 + logical * 10 : 0);
+
+  it("a whole bar is where the chart puts it", () => {
+    expect(logicalToX(chartX, 3)).toBe(130);
+    expect(logicalToX(chartX, -2)).toBe(80);
+  });
+
+  it("a time between two bars lands between them, not at the left edge", () => {
+    // A 1h drawing at 10:00 on a 4h chart: bar 999.5.
+    expect(logicalToX(chartX, 999.5)).toBeCloseTo(10095);
+    expect(logicalToX(chartX, 2.25)).toBeCloseTo(122.5);
+    expect(logicalToX(chartX, -0.75)).toBeCloseTo(92.5);
+  });
+
+  it("is null when the chart has no bars", () => {
+    expect(logicalToX(() => null, 2.5)).toBeNull();
   });
 });
 

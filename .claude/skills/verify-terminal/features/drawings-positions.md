@@ -32,3 +32,5 @@ Steps (the journey is `journeys/short-position-switch.mjs`):
 - A press of `s` with the pointer off the chart can arm the tool without placing anything. Always hover first.
 - Pair data is cached after the first load, so a switch finishes within 50 ms. A race that shows only on a cold or slow network will not show here. To widen the window, slow the network with Playwright's `page.route` or CDP `Network.emulateNetworkConditions`.
 - Reported 2026-12-15, not reproduced yet: "a short position, switching from BTCUSDT to Chart, leaves part of the chart behind". The tab switch, the pair switch, a short still selected, 4h and line-chart variants all came out clean in headless Chrome. When the exact steps are known, add them to this file as a journey step.
+
+- A position placed on 1h must stay where it was placed on 4h and 1W, not stick to the left edge: `journeys/position-other-timeframe.mjs`.

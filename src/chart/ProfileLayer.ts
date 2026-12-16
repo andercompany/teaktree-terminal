@@ -19,7 +19,7 @@ import type { Candle } from "../data/source";
 import { rowSizeFor, volumeProfile, type Profile } from "../profile/profile";
 import { TPO_PERIOD, tpoSessions, type TpoSession } from "../profile/tpo";
 import { THEMES, type ChartColors, type Theme } from "../theme";
-import { timeToLogical } from "./coords";
+import { logicalToX, timeToLogical } from "./coords";
 
 export interface ProfileColors {
   /** Volume bars and the initial balance: the trader's line colour. */
@@ -216,7 +216,8 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
 
   private x(time: number): number | null {
     const logical = timeToLogical(this.times, this.interval, time) as Logical;
-    return this.chart?.timeScale().logicalToCoordinate(logical) ?? null;
+    const ts = this.chart?.timeScale();
+    return ts ? logicalToX((l) => ts.logicalToCoordinate(l as Logical), logical) : null;
   }
 
   /** The profile's column: the right quarter of the pane, at most 240 px. */
