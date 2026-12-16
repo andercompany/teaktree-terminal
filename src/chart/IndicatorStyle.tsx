@@ -49,7 +49,8 @@ export function IndicatorStyle({ entry, styles, theme, at, onChange, onCode, onC
       } else if (p && k === "d" && p.kind === "line") change(p.id, { dashed: !s.dashed });
       else if (k === "arrowdown" && ps.length > 1) setPick((i) => Math.min(ps.length - 1, i + 1));
       else if (k === "arrowup" && ps.length > 1) setPick((i) => Math.max(0, i - 1));
-      else handled = false;
+      // Other letters stop here too, so no tool or profile key acts behind the window.
+      else if (!/^[a-z]$/.test(k)) handled = false;
       if (handled) {
         e.preventDefault();
         e.stopImmediatePropagation();

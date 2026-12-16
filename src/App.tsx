@@ -46,6 +46,7 @@ const ScriptEditor = lazy(() => import("./scripts/ScriptEditor").then((m) => ({ 
 const runner = createIndicatorRunner();
 import { THEMES, type Theme } from "./theme";
 import { CHART_TYPES, DEFAULT_SETTINGS, nextChartType, type ChartType, type Settings } from "./settings";
+import { marketProfileFits } from "./profile/tpo";
 
 const CHART_TYPE_LABEL: Record<ChartType, string> = { candles: "Candles", line: "Line", area: "Area" };
 const chartIcon = (d: string) => (
@@ -76,6 +77,15 @@ const STATUS_TEXT: Record<FeedStatus | "error", string> = {
   reconnecting: "reconnecting",
   error: "offline",
 };
+
+/** B and M switch the volume profile and the market profile. */
+const PROFILE_KEYS: Record<string, "volumeProfile" | "marketProfile"> = { b: "volumeProfile", m: "marketProfile" };
+const VOLUME_PROFILE_NOTE =
+  "Volume at each price over the candles on screen. Candles only say how much traded between their low and high, " +
+  "so each candle's volume is spread evenly over that range: an estimate, not trade-by-trade volume.";
+const MARKET_PROFILE_NOTE =
+  "One letter per half hour (UTC days), in every price it traded at. Amber row: most letters (POC). " +
+  "Bright rows: value area (70%). Bar on the left: first hour (initial balance). 1h charts and lower.";
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
@@ -140,6 +150,10 @@ export function App() {
     engine.saveSettings(settings).catch(() => setNotice("Could not save your settings."));
   }, [settings]);
   const setChartType = useCallback((chartType: ChartType) => setSettings((s) => ({ ...s, chartType })), []);
+  const toggleProfile = useCallback(
+    (key: "volumeProfile" | "marketProfile") => setSettings((s) => ({ ...s, [key]: !s[key] })),
+    [],
+  );
   const risk = useMemo(
     () => ({ accountSize: settings.accountSize, riskPct: settings.riskPct }),
     [settings.accountSize, settings.riskPct],
@@ -359,6 +373,11 @@ export function App() {
         view.current.pickChartType(nextChartType(view.current.viewChartType));
         return;
       }
+      const profile = PROFILE_KEYS[e.key.toLowerCase()];
+      if (profile && !toolsRef.current.editing) {
+        toggleProfile(profile);
+        return;
+      }
       if (e.key === "/") {
         e.preventDefault();
         searchInput.current?.focus();
@@ -547,6 +566,22 @@ export function App() {
               <button role="menuitem" onClick={showScripts}>
                 Script editor (E)
               </button>
+              <button
+                role="menuitemcheckbox"
+                aria-checked={settings.volumeProfile}
+                title={VOLUME_PROFILE_NOTE}
+                onClick={() => toggleProfile("volumeProfile")}
+              >
+                {settings.volumeProfile ? "✓ " : ""}Volume profile (B)
+              </button>
+              <button
+                role="menuitemcheckbox"
+                aria-checked={settings.marketProfile}
+                title={MARKET_PROFILE_NOTE}
+                onClick={() => toggleProfile("marketProfile")}
+              >
+                {settings.marketProfile ? "✓ " : ""}Market profile (M)
+              </button>
               <button role="menuitem" onClick={resetLayout}>
                 Reset layout
               </button>
@@ -671,9 +706,14 @@ export function App() {
       <StatusBar
         tools={tools}
         right={
-          <span className="saved">
-            {count} {count === 1 ? "drawing" : "drawings"} · {unsaved ? "NOT saved" : activeIdea ? `saved in "${activeIdea.title}"` : "saved on this computer"}
-          </span>
+          <>
+            {settings.marketProfile && !marketProfileFits(viewTimeframe) && (
+              <span className="profile-note">Market profile needs 1h or lower</span>
+            )}
+            <span className="saved">
+              {count} {count === 1 ? "drawing" : "drawings"} · {unsaved ? "NOT saved" : activeIdea ? `saved in "${activeIdea.title}"` : "saved on this computer"}
+            </span>
+          </>
         }
       />
       {notice && <div className="notice">{notice}</div>}

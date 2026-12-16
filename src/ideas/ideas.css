@@ -107,4 +107,4 @@
 
 /* ---- layout hook for App.tsx ---- */
 /* The tab strip gets its own row between the top bar and the workspace. */
-.app.has-idea-tabs { grid-template-rows: 44px calc(var(--bar) + 6px) 1fr var(--bar); }
+.app.has-idea-tabs { grid-template-rows: 44px calc(var(--bar) + 6px) 1fr auto; }

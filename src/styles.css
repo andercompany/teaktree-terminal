@@ -50,7 +50,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .app {
   display: grid;
-  grid-template-rows: 44px 1fr var(--bar);
+  grid-template-rows: 44px 1fr auto;
   height: 100%;
 }
 
@@ -220,12 +220,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 .chart { position: relative; min-width: 0; min-height: 0; touch-action: none; }
 
-/* ---- status bar: the shortcut list ---- */
+/* ---- status bar: the shortcut list. It wraps onto a second line rather than hide a key. ---- */
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 10px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: var(--bar);
+  padding: 4px 10px;
   background: var(--shell);
   border-top: 1px solid var(--border-subtle);
   color: var(--text-secondary);
@@ -233,11 +235,13 @@ button:disabled { opacity: 0.4; cursor: default; }
   white-space: nowrap;
   overflow: hidden;
 }
-.hints { display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.hints li { display: flex; align-items: center; gap: 5px; }
+.hints { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.hints li { display: flex; align-items: center; gap: 4px; }
 .hint { display: flex; align-items: center; gap: 14px; color: var(--text-primary); }
 .hint-esc { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
 .saved { color: var(--text-helper); }
+.statusbar > .spacer + * { margin-left: auto; }
+.profile-note { color: var(--amber); }
 
 /* ---- notices and dialogs ---- */
 .notice {
