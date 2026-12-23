@@ -16,7 +16,8 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [ ] Desktop app: keep the last pair, timeframe and theme in `settings.json` too (they are in the window's own storage today)
 - [ ] Rust engine: Binance data behind the same `MarketSource` boundary, passing the seam 1 market-data contract tests (fake Binance)
 - [x] First commit (2026-12-15); work continues in a worktree on branch `and-137-terminal`
-- [ ] Create the private GitHub repo `andercompany/teaktree-terminal` and push
+- [x] Public GitHub repo `andercompany/teaktree-terminal`, GPL-3.0, with CI and a release workflow (2026-12-23)
+- [ ] Code-sign the Windows installer so SmartScreen stops warning
 
 ## Phase 2 (all 4 phases built 2026-12-14) (spec: `docs/plans/teaktree-terminal-phase2.md`)
 - [x] Phase 1: chart type setting (candles / line / area), saved through engine settings commands (2026-12-14)
@@ -43,7 +44,7 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [ ] Tape follows an idea tab's pair: built, not yet clicked through in the browser
 
 ## Later
-- [ ] Windows installer, then macOS and Linux builds (GitHub Actions)
+- [ ] macOS and Linux builds (GitHub Actions); the Windows installer ships since v0.1.0
 - [ ] Code signing (~USD 220/yr) before the public download
 - [ ] Opt-in update check (Tauri updater from GitHub Releases)
 - [ ] Download page at andercompany.com/teaktree/product

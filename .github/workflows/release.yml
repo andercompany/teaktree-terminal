@@ -1,0 +1,46 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the Windows installer and publish it.
+# The asset name never changes, so this link always serves the newest version:
+# https://github.com/andercompany/teaktree-terminal/releases/latest/download/teaktree-terminal-setup-x64.exe
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:rust
+      - run: npm run desktop:build
+      - name: Name the installer and its checksum
+        shell: bash
+        run: |
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe teaktree-terminal-setup-x64.exe
+          sha256sum teaktree-terminal-setup-x64.exe > teaktree-terminal-setup-x64.exe.sha256
+          cat teaktree-terminal-setup-x64.exe.sha256
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            teaktree-terminal-setup-x64.exe \
+            teaktree-terminal-setup-x64.exe.sha256 \
+            --title "teaktree terminal $GITHUB_REF_NAME" \
+            --generate-notes

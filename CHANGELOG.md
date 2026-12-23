@@ -2,6 +2,14 @@
 
 teaktree terminal only. Newest first. One verb-first line per change; **Untested:** where something wasn't checked.
 
+## 2026-12-23
+
+- Published the terminal as a public open-source repo, `github.com/andercompany/teaktree-terminal` (GPL-3.0). Before the first push, every commit was rewritten to the andercompany GitHub noreply address, and one local folder path was removed from `src/scripts/INTEGRATION.md`.
+- Added CI (`.github/workflows/ci.yml`): typecheck, tests, Rust tests and a production build on Windows for every push to main and every pull request.
+- Added the release workflow (`.github/workflows/release.yml`): a `v*` tag builds the Windows installer on GitHub Actions and publishes it with a SHA-256 checksum. The installer is always named `teaktree-terminal-setup-x64.exe`, so the link `releases/latest/download/teaktree-terminal-setup-x64.exe` serves the newest version.
+- **Decision:** v0.1.0 ships unsigned. Windows SmartScreen warns on install; the README and the download page say so and point to the source and the build log.
+- Rewrote the README for people outside the team: download first, then what it does, keys, where data lives, building from source.
+
 ## 2026-12-20
 
 - Added the desktop app (Tauri 2.13, `src-tauri/`). `npm run desktop` opens it in a native Windows window, and `npm run desktop:build` makes `teaktree-terminal.exe` and a 2 MB installer (`src-tauri/target/release/bundle/nsis/`). The window opens maximized at 1440×900, with a minimum of 960×600, and uses the teaktree logo as its icon.
