@@ -156,6 +156,19 @@ export function createBinance(deps: BinanceDeps): MarketSource {
     return rows.map(toTrade);
   },
 
+  async tradesFrom(symbol, fromId, limit = 1000) {
+    const params = new URLSearchParams({ symbol, fromId: String(fromId), limit: String(Math.min(1000, limit)) });
+    const rows = await fetchJson<RawAggTrade[]>(`${REST}/aggTrades?${params}`);
+    return rows.map(toTrade);
+  },
+
+  async firstTradeAt(symbol, time) {
+    // Binance allows at most an hour between startTime and endTime.
+    const params = new URLSearchParams({ symbol, startTime: String(time), endTime: String(time + 3_599_999), limit: "1" });
+    const rows = await fetchJson<RawAggTrade[]>(`${REST}/aggTrades?${params}`);
+    return rows.length ? toTrade(rows[0]) : null;
+  },
+
   subscribeTrades(symbol, onTrades, onStatus) {
     let batch: Trade[] = [];
     let flush: ReturnType<typeof setTimeout> | undefined;

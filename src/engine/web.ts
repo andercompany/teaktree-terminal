@@ -21,6 +21,8 @@ export function createWebEngine(source: MarketSource, storage: IdeaStorage): Eng
     subscribe: (symbol, tf, onCandle, onStatus) => source.subscribe(symbol, tf, onCandle, onStatus),
     recentTrades: (symbol, limit) => source.recentTrades(symbol, limit),
     subscribeTrades: (symbol, onTrades, onStatus) => source.subscribeTrades(symbol, onTrades, onStatus),
+    tradesFrom: (symbol, fromId, limit) => source.tradesFrom(symbol, fromId, limit),
+    firstTradeAt: (symbol, time) => source.firstTradeAt(symbol, time),
     loadDrawings: (symbol) => store.load(symbol),
     saveDrawings: (symbol, drawings) => store.save(symbol, drawings),
     loadSettings: async () => parseSettings(storage.getItem(SETTINGS_KEY)),

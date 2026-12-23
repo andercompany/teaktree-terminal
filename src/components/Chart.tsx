@@ -27,6 +27,7 @@ import type { RiskSettings } from "../drawings/positions";
 import { IndicatorLayer } from "../chart/IndicatorLayer";
 import { ProfileLayer, profileColors } from "../chart/ProfileLayer";
 import { marketProfileFits } from "../profile/tpo";
+import { TradeHistory } from "../profile/history";
 import {
   createIndicatorFeed,
   type ChartIndicator,
@@ -354,6 +355,21 @@ export function Chart({
     };
   }, [source, pair.symbol, marketOn]);
 
+  // Real trades make the volume profile exact when the trades on screen fit the budget.
+  const [volumeStatus, setVolumeStatus] = useState("");
+  // One history per source, so pages already fetched survive a pair or timeframe switch.
+  const history = useMemo(() => new TradeHistory(source, () => profilesRef.current?.refresh()), [source]);
+  useEffect(() => {
+    const profiles = profilesRef.current!;
+    profiles.onVolumeStatus = setVolumeStatus;
+    profiles.setTrades(history, pair.symbol);
+    return () => {
+      history.stop();
+      profiles.setTrades(null, pair.symbol);
+      profiles.onVolumeStatus = null;
+    };
+  }, [history, pair.symbol]);
+
   useEffect(() => {
     // Placement first, so a new indicator's first result lands in its saved pane.
     indicatorLayerRef.current?.setPlacement(indicators.map((i) => ({ key: i.scriptId, pane: i.pane })));
@@ -483,7 +499,7 @@ export function Chart({
 
   return (
     <div className="chart-wrap">
-      <div ref={box} className="chart" />
+      <div ref={box} className="chart" data-volume-profile={volumeProfile ? volumeStatus : undefined} />
       {made && (
         <Legend
           chart={made.chart}

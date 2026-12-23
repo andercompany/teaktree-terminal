@@ -46,3 +46,11 @@ Once an indicator line is on the chart (default blue), the counts include it.
 - The drawing properties window closes on any key it does not use, without acting on it (like `E` and `C`). So `B` closes it and the next `M` acts as usual. Test one key per opening.
 - The bottom bar wraps: at 1440 px the keys fill row 1 and the note and drawing count sit on row 2; at 1280 px it takes three rows.
 - On 1h the market profile updates once a minute (15m candles fetched again); on 1m–15m the live half hour updates with each tick.
+
+## Exact volume profile (2026-12-20)
+
+- `volume-status`: the text top right of the price pane, also on `.chart[data-volume-profile]`. It reads "Exact · N trades", "Estimate · finding trades", "Estimate · loading trades N%", "Estimate · 9.2M trades, exact up to 300k" or "Estimate · trades unavailable". The attribute is gone while `B` is off.
+- **1m becomes exact.** Press `1`, then `B`. Within a few seconds the status starts with `Exact`, and while the chart is live the count goes up.
+- **1h stays the estimate.** Press `4`. The status says how many trades are on screen and that exact works up to 300k.
+- **Kept pages.** Going back to `1` is exact again in under a second, with no new page requests.
+- Journey: `journeys/volume-exact.mjs`.

@@ -83,8 +83,9 @@ const STATUS_TEXT: Record<FeedStatus | "error", string> = {
 /** B and M switch the volume profile and the market profile. */
 const PROFILE_KEYS: Record<string, "volumeProfile" | "marketProfile"> = { b: "volumeProfile", m: "marketProfile" };
 const VOLUME_PROFILE_NOTE =
-  "Volume at each price over the candles on screen. Candles only say how much traded between their low and high, " +
-  "so each candle's volume is spread evenly over that range: an estimate, not trade-by-trade volume.";
+  "Volume at each price over the candles on screen. Exact, from every trade, when up to 300,000 trades are on screen " +
+  "(about the last few hours of a busy pair on 1m). With more, it is an estimate: each candle's volume is spread " +
+  "evenly between its low and high. The top of the profile says which one you see.";
 const MARKET_PROFILE_NOTE =
   "One letter per half hour (UTC days), in every price it traded at. Amber row: most letters (POC). " +
   "Bright rows: value area (70%). Bar on the left: first hour (initial balance). 1h charts and lower.";

@@ -81,6 +81,52 @@ export function volumeProfile(candles: readonly Candle[], rowSize: number, value
     for (let i = a; i <= b; i++) volume[i] += each;
     total += c.volume;
   }
+  return fromRows(volume, first, rowSize, total, valueArea);
+}
+
+/** Trades as parallel arrays: price and base quantity of trade i. */
+export interface TradeColumns {
+  price: ArrayLike<number>;
+  qty: ArrayLike<number>;
+  /** How many of the entries are filled. */
+  n: number;
+}
+
+/**
+ * Exact volume per row from individual trades: each trade's whole quantity
+ * goes in the row of its price. `keep(i)` picks the trades to count, so pages
+ * can be passed whole and cut to the time on screen.
+ */
+export function volumeProfileFromTrades(
+  pages: readonly TradeColumns[],
+  rowSize: number,
+  keep: (page: number, i: number) => boolean = () => true,
+  valueArea = 0.7,
+): Profile | null {
+  let first = Infinity;
+  let last = -Infinity;
+  pages.forEach((p, pi) => {
+    for (let i = 0; i < p.n; i++) {
+      if (!keep(pi, i)) continue;
+      const k = rowIndex(p.price[i], rowSize);
+      if (k < first) first = k;
+      if (k > last) last = k;
+    }
+  });
+  if (first > last) return null;
+  const volume = new Float64Array(last - first + 1);
+  let total = 0;
+  pages.forEach((p, pi) => {
+    for (let i = 0; i < p.n; i++) {
+      if (!keep(pi, i)) continue;
+      volume[rowIndex(p.price[i], rowSize) - first] += p.qty[i];
+      total += p.qty[i];
+    }
+  });
+  return fromRows(volume, first, rowSize, total, valueArea);
+}
+
+function fromRows(volume: Float64Array, first: number, rowSize: number, total: number, valueArea: number): Profile | null {
   if (total <= 0) return null;
   const { poc, lo, hi } = pocAndValueArea(volume, valueArea);
   return {

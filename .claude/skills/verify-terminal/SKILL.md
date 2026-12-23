@@ -88,3 +88,16 @@ node .claude/skills/verify-terminal/scripts/verify.mjs stop
 ## Feature map
 
 Read [features/README.md](features/README.md) before you drive, then use the matching feature file as the recipe.
+
+## Desktop app
+
+After `npm run desktop:build`, drive the built `teaktree-terminal.exe` through WebView2's DevTools port:
+
+```sh
+node .claude/skills/verify-terminal/scripts/desktop.mjs
+```
+
+- It starts the app twice. It checks the window, live candles, a drawing and a setting saved as files in `%APPDATA%\com.andercompany.teaktree-terminal\`, the drawing coming back after a restart, and an exact volume profile inside the app.
+- It refuses to run when that folder already holds drawings, ideas or scripts, and deletes the folder at the end. So never run it on a computer where the desktop app holds real work.
+- Screenshots go to `%TEMP%/teaktree-verify/desktop/`. It kills the app's process tree when done.
+- The exact volume profile has its own browser journey: `journeys/volume-exact.mjs`. Its status is on `.chart[data-volume-profile]`.

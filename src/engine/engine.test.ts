@@ -71,8 +71,13 @@ function fakeBinance() {
     if (u.pathname.endsWith("/aggTrades")) {
       if (u.searchParams.get("symbol") === "NOPE") return { ok: false, status: 400, json: async () => ({}) };
       const limit = Number(u.searchParams.get("limit") ?? 500);
+      // Trade id i happened at NOW * 1000 + i ms. With fromId or startTime: the trades from there on.
+      let from = LAST_TRADE - limit + 1;
+      if (u.searchParams.has("fromId")) from = Number(u.searchParams.get("fromId"));
+      if (u.searchParams.has("startTime")) from = Number(u.searchParams.get("startTime")) - NOW * 1000;
+      const end = u.searchParams.has("endTime") ? Number(u.searchParams.get("endTime")) - NOW * 1000 : LAST_TRADE;
       const rows: unknown[] = [];
-      for (let id = LAST_TRADE - limit + 1; id <= LAST_TRADE; id++) rows.push(aggTrade(id));
+      for (let id = Math.max(1, from); id <= Math.min(LAST_TRADE, end) && rows.length < limit; id++) rows.push(aggTrade(id));
       return { ok: true, status: 200, json: async () => rows };
     }
     return { ok: false, status: 404, json: async () => ({}) };
@@ -244,6 +249,29 @@ describe("engine: recent trades", () => {
 
   it("reports a Binance error instead of returning nothing", async () => {
     await expect(engine.recentTrades("NOPE")).rejects.toThrow("Binance answered 400");
+  });
+});
+
+describe("engine: trade history", () => {
+  it("tradesFrom gives up to 1000 trades from an id, oldest first, with no gaps", async () => {
+    const page = await engine.tradesFrom("BTCUSDT", 200, 1000);
+    expect(page.length).toBe(801); // ids 200 … 1000, the newest
+    expect(page[0]).toEqual({ id: 200, time: NOW * 1000 + 200, price: 100, qty: 0.25, side: "sell" });
+    expect(page.every((t, i) => t.id === 200 + i)).toBe(true);
+    expect(fake.calls.at(-1)).toContain("fromId=200");
+    expect((await engine.tradesFrom("BTCUSDT", 1, 10)).map((t) => t.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("firstTradeAt finds the first trade at or after a time, within the hour", async () => {
+    expect((await engine.firstTradeAt("BTCUSDT", NOW * 1000 + 300))?.id).toBe(300);
+    const url = new URL(fake.calls.at(-1)!);
+    expect(Number(url.searchParams.get("endTime")) - Number(url.searchParams.get("startTime"))).toBe(3_599_999);
+    expect(await engine.firstTradeAt("BTCUSDT", NOW * 1000 + 5000)).toBeNull();
+  });
+
+  it("an error answer is an error, not an empty list", async () => {
+    await expect(engine.tradesFrom("NOPE", 1)).rejects.toThrow("400");
+    await expect(engine.firstTradeAt("NOPE", NOW * 1000)).rejects.toThrow("400");
   });
 });
 

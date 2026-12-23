@@ -78,4 +78,11 @@ export interface MarketSource {
    * call recentTrades on "live" and drop repeats by id. Returns a function that stops them.
    */
   subscribeTrades(symbol: string, onTrades: (t: Trade[]) => void, onStatus: (s: FeedStatus) => void): () => void;
+  /**
+   * Up to `limit` trades (default and most 1000) with id ≥ `fromId`, oldest first.
+   * Trade ids have no gaps, so pages of ids can be fetched side by side.
+   */
+  tradesFrom(symbol: string, fromId: number, limit?: number): Promise<Trade[]>;
+  /** The first trade at or after `time` (unix ms) and within the hour after it; null when there is none. */
+  firstTradeAt(symbol: string, time: number): Promise<Trade | null>;
 }

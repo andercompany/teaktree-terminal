@@ -17,6 +17,7 @@ import type {
 } from "lightweight-charts";
 import type { Candle } from "../data/source";
 import { rowSizeFor, volumeProfile, type Profile } from "../profile/profile";
+import { MAX_PAGES, PAGE, type ExactProfile, type TradeHistory } from "../profile/history";
 import { TPO_PERIOD, tpoSessions, type TpoSession } from "../profile/tpo";
 import { THEMES, type ChartColors, type Theme } from "../theme";
 import { logicalToX, timeToLogical } from "./coords";
@@ -74,9 +75,15 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
   private show: ProfileShow = { volume: false, market: false };
   private colors: ProfileColors;
 
-  private volume: { key: string; profile: Profile | null } = { key: "", profile: null };
+  private volume: { key: string; profile: Profile | null; status: string } = { key: "", profile: null, status: "" };
+  /** Real trades for an exact volume profile; without them it is the estimate from candles. */
+  private history: TradeHistory | null = null;
+  private symbol = "";
+  /** Told what the volume profile is built from, whenever that changes. */
+  onVolumeStatus: ((status: string) => void) | null = null;
   private market: { key: string; rowSize: number; sessions: TpoSession[] } = { key: "", rowSize: 0, sessions: [] };
   private lastRun = -Infinity;
+  private lastStatus = "";
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(colors: ProfileColors) {
@@ -114,7 +121,14 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
     this.refresh();
   }
 
+  setTrades(history: TradeHistory | null, symbol: string) {
+    this.history = history;
+    this.symbol = symbol;
+    this.refresh();
+  }
+
   setShow(show: ProfileShow) {
+    if (!show.volume) this.history?.stop();
     this.show = show;
     this.requestUpdate?.();
   }
@@ -161,6 +175,7 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
 
     if (volumeKey !== this.volume.key) {
       let profile: Profile | null = null;
+      let status = "";
       if (shown) {
         const bars = this.bars.slice(shown[0], shown[1] + 1);
         let low = Infinity;
@@ -169,9 +184,21 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
           low = Math.min(low, b.low);
           high = Math.max(high, b.high);
         }
-        profile = volumeProfile(bars, rowSizeFor(this.tick, high - low, VOLUME_ROWS));
+        const rowSize = rowSizeFor(this.tick, high - low, VOLUME_ROWS);
+        const exact = this.history?.profile(this.symbol, bars[0].time * 1000, (bars[bars.length - 1].time + this.interval) * 1000, rowSize);
+        if (exact?.kind === "exact") {
+          profile = exact.profile;
+          status = exact.trades ? `Exact · ${exact.trades.toLocaleString("en-US")} trades` : "Exact · no trades";
+        } else {
+          profile = volumeProfile(bars, rowSize);
+          status = exact ? estimateNote(exact) : "Estimate from candles";
+        }
       }
-      this.volume = { key: volumeKey, profile };
+      this.volume = { key: volumeKey, profile, status };
+      if (status !== this.lastStatus) {
+        this.lastStatus = status;
+        this.onVolumeStatus?.(status);
+      }
     }
     if (marketKey !== this.market.key) {
       // Chart candles of half an hour or less add the live half hour to the engine's 15m candles.
@@ -260,10 +287,17 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
   }
 
   private paintVolumeLabels(ctx: CanvasRenderingContext2D, width: number) {
+    ctx.font = FONT;
+    if (this.volume.status) {
+      // What the profile is built from, at the top of its column.
+      ctx.textBaseline = "top";
+      ctx.textAlign = "right";
+      ctx.fillStyle = this.colors.faint;
+      ctx.fillText(this.volume.status, width - 6, 6);
+    }
     const p = this.volume.profile;
     if (!p) return;
     const x = width - ProfileLayer.column(width) - 4;
-    ctx.font = FONT;
     ctx.textBaseline = "middle";
     ctx.textAlign = "right";
     for (const [name, price, color] of [
@@ -331,4 +365,14 @@ export class ProfileLayer implements ISeriesPrimitive<Time> {
       ctx.restore();
     }
   }
+}
+
+const compact = (n: number) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
+
+/** Why the volume profile is still the estimate from candles. */
+function estimateNote(e: Exclude<ExactProfile, { kind: "exact" }>): string {
+  if (e.kind === "loading") return e.total ? `Estimate · loading trades ${Math.floor((100 * e.done) / e.total)}%` : "Estimate · finding trades";
+  if (e.kind === "too-many") return `Estimate · ${compact(e.trades)} trades, exact up to ${compact(MAX_PAGES * PAGE)}`;
+  return "Estimate · trades unavailable";
 }

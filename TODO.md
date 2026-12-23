@@ -9,10 +9,12 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [x] Smart App Control turned off by Ander (2026-12-14); a Rust test program now builds and runs
 - [x] Engine command list (seam 1) with contract tests, browser version
 - [x] Rust engine does "storage only" this week; Binance stays in the screen (2026-12-14)
-- [ ] Rust engine: port the seam 1 contract tests to Rust (fake Binance), then implement until they pass
-- [ ] Desktop app: wrap the screen in Tauri, so it runs as a Windows app
-- [ ] Rust engine: save drawings as one JSON file per pair in the OS app-data folder (same format as today)
-- [ ] Rust engine: Binance data behind the same `MarketSource` boundary
+- [x] Desktop app: the screen in Tauri 2, a Windows app with a 2 MB installer (`npm run desktop`, `npm run desktop:build`) (2026-12-20)
+- [x] Rust engine: drawings, settings, ideas and scripts as one JSON file each in the OS app-data folder, same format as the browser. The Rust side only moves files; the TypeScript parsers stay the one set of rules. 7 Rust tests (2026-12-20)
+- [ ] Ander opens the desktop app (`npm run desktop`, or install `src-tauri/target/release/bundle/nsis/teaktree terminal_0.1.0_x64-setup.exe`): draw, restart, check the drawing is back; look in `%APPDATA%\com.andercompany.teaktree-terminal\`
+- [ ] Desktop app: when the data folder can't be read at start, say so instead of a blank window
+- [ ] Desktop app: keep the last pair, timeframe and theme in `settings.json` too (they are in the window's own storage today)
+- [ ] Rust engine: Binance data behind the same `MarketSource` boundary, passing the seam 1 market-data contract tests (fake Binance)
 - [x] First commit (2026-12-15); work continues in a worktree on branch `and-137-terminal`
 - [ ] Create the private GitHub repo `andercompany/teaktree-terminal` and push
 
@@ -21,7 +23,7 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 - [x] Phase 2: long / short position tool (entry, stop, target; risk:reward and size from account size + risk %) (2026-12-14)
 - [ ] Ander clicks through phases 1 and 2 with a real mouse (`npm run dev`), dark and light mode
 - [x] Phase 3: trade ideas as saved files, opened in tabs (2026-12-14)
-- [ ] Phase 3 follow-up: tear-out windows, after the Tauri wrapper (measure memory per WebView2 window and one shared live stream)
+- [ ] Phase 3 follow-up: tear-out windows, now that the Tauri wrapper exists (measure memory per WebView2 window and one shared live stream)
 - [x] Phase 5: panels you can arrange, Text note tool replaces idea notes, indicator legend with show/hide and drag-to-pane (2026-12-15)
 - [ ] Ander clicks through phase 5 and the 2026-12-15 feedback fixes: `N` notes, legend buttons and drag, line colours (gear), Settings (top-bar gear), setting ↔ code in the script editor
 - [x] Phase 4: script editor for custom indicators; QuickJS-wasm sandbox and CodeMirror 6, both chosen by measurement (2026-12-14)
@@ -30,11 +32,13 @@ Decisions and background: `docs/plans/teaktree-terminal.md` in the private compa
 ## Order flow (started 2026-12-16)
 - [x] Step 1: volume profile (`B`) and market profile (`M`) from the candles the chart already loads (2026-12-16)
 - [ ] Ander clicks through `B` and `M` (`npm run dev`): 1m–1h, the 4h note, dark and light mode
-- [ ] Volume profile from real trades (Binance aggTrades), so it is exact instead of an estimate
+- [x] Volume profile from real trades (Binance aggTrades): exact up to 300,000 trades on screen, otherwise the estimate, and the chart says which (2026-12-20)
+- [ ] Ander tries the exact profile (`npm run dev`, `1` then `B`): the "Exact · … trades" note top right, then `4` (1h) for the estimate note
+- [ ] Exact profile for longer ranges: Binance's daily trade files (data.binance.vision), or trades summed per price in the Rust engine and kept on disk
 - [x] CVD from the candles' taker buy volume, one click from the menu (2026-12-16)
 - [x] Trade tape (`Shift+T`) with big-trade highlight and Big only (2026-12-16)
 - [ ] Ander clicks through CVD and the tape (`npm run dev`): menu → Add CVD, scroll back, `Shift+T`, Big ≥, Big only, another pair, light mode
-- [ ] Rust engine: `buyVolume` on every candle, `recentTrades`, `subscribeTrades`; port the new contract tests
+- [ ] Rust engine: `buyVolume` on every candle, `recentTrades`, `subscribeTrades`, `tradesFrom`, `firstTradeAt`; port the new contract tests
 - [ ] Bottom bar: decide how it shows more keys (it wraps today, two lines at 1440 and 1280 px)
 - [ ] Tape follows an idea tab's pair: built, not yet clicked through in the browser
 
